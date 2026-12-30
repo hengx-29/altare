@@ -58,12 +58,77 @@ test('多项目管理器', { timeout: 60000 }, async (t) => {
     return {
       rootDir, dataDir,
       get manager() { return manager; },
-      async reopen() { await manager.close(); manager = await ProjectManager.open({ rootDir, dataDir, seed: false }); },
+      async reopen(seed = false) { await manager.close(); manager = await ProjectManager.open({ rootDir, dataDir, seed }); },
       async add(name, overrides = {}) {
         return manager.addProject({ name, cwd: '.', command: `"${process.execPath}" service.mjs`, port: await freePort(), ...overrides });
       },
     };
   }
+
+  await t.test('两版单项目配置均升级为独立游戏，保留已有配置、避免端口冲突且不重复添加', async (context) => {
+    for (const name of ['几猫3A大作', '飓风音速 · HURRICANE SONIC']) {
+      const ctx = await setup(context);
+      await ctx.manager.close();
+      for (const [folder, title] of [['Hurricane-Sonic-3D', '飓风音速 · HURRICANE SONIC'], ['jimao', '几猫3A大作']]) {
+        const dir = join(ctx.rootDir, 'public', folder);
+        await mkdir(dir, { recursive: true });
+        await writeFile(join(dir, 'index.html'), `<title>${title}</title>`);
+      }
+      const saved = join(ctx.dataDir, 'projects.json');
+      const old = { id: 'jimao', name, cwd: '.', command: 'node server.mjs', port: 3210, isDefault: true };
+      const other = { id: 'docs', name: '文档', cwd: 'docs', command: 'npm start', port: 3002 };
+      await writeFile(saved, JSON.stringify({ version: 1, projects: [old, other] }));
+      await ctx.reopen(true);
+      const current = ctx.manager.defaultProject();
+      assert.equal(current.id, 'Hurricane-Sonic-3D');
+      assert.equal(current.port, old.port);
+      assert.equal(current.cwd, 'public/Hurricane-Sonic-3D');
+      assert.equal(ctx.manager.getProject('jimao').cwd, 'public/jimao');
+      assert.equal(ctx.manager.getProject('docs').port, 3002);
+      assert.equal(new Set(ctx.manager.list().map(p => p.port)).size, 3);
+      assert.equal(JSON.parse(await readFile(saved, 'utf8')).projects.length, 3);
+      await ctx.manager.updateProject(current.id, { name: '我的首页' });
+      await ctx.reopen(true);
+      assert.equal(ctx.manager.list().length, 3);
+      assert.equal(ctx.manager.defaultProject().name, '我的首页');
+      await rm(join(ctx.rootDir, 'public/jimao/index.html'));
+      await ctx.reopen(true);
+      assert.equal(ctx.manager.list().length, 2);
+    }
+  });
+
+  await t.test('目录扫描保留手动项目、已编辑的设置，隐藏缺失项目，不重复注册同名页面', async (context) => {
+    const ctx = await setup(context);
+    const manual = await ctx.add('手动项目', { port: 3001 });
+    for (const name of ['admin', 'sample', 'p']) {
+      const dir = join(ctx.rootDir, 'public', name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'index.html'), '<title>示例</title>');
+    }
+    await ctx.reopen(true);
+    const all = ctx.manager.list();
+    assert.equal(all.length, 4);
+    assert.equal(new Set(all.map(p => p.name)).size, 4);
+    assert.equal(new Set(all.map(p => p.port)).size, 4);
+    assert.equal(ctx.manager.getProject('admin').publicRoute, '/p/admin/');
+    assert.equal(ctx.manager.getProject('p').publicRoute, '/p/p/');
+    const entry = join(ctx.rootDir, 'public/sample/index.html');
+    await ctx.manager.updateProject('sample', { name: '定制名称', port: 4150, autoStart: true });
+    await rm(entry);
+    await ctx.manager.refreshPublic();
+    assert.equal(ctx.manager.list().length, 3);
+    assert.throws(() => ctx.manager.getProject('sample'), /不存在/);
+    assert.equal(ctx.manager.defaultProject().id, manual.id);
+    await ctx.reopen(true);
+    await writeFile(entry, '<title>页面标题已改变</title>');
+    await ctx.manager.refreshPublic();
+    const restored = ctx.manager.getProject('sample');
+    assert.equal(restored.name, '定制名称');
+    assert.equal(restored.port, 4150);
+    assert.equal(restored.autoStart, true);
+    assert.equal(restored.status, 'stopped');
+    assert.equal(ctx.manager.list().length, 4);
+  });
 
   await t.test('并发新增、编辑、删除可持久保存且默认项目唯一', async (context) => {
     const ctx = await setup(context);

@@ -8,7 +8,7 @@
   <script type="module" src="/admin/app.js?v={{jsVersion}}"></script>
 </head>
 <body>
-  <section id="login" aria-label="登录项目控制台">
+  <section id="login" aria-label="登录项目控制台"{{loginVisibility}}>
     <svg class="login-waves" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <path id="wave" d="M-80 460C220 90 358 802 768 518S1280 54 1520 336"/>
@@ -126,7 +126,9 @@
     <div class="dialog-title row"><h2 id="guide-title">使用说明</h2><button data-close aria-label="关闭"><span data-i="close"></span></button></div>
     <div class="message">
       <h3>默认项目</h3><p>执行 <code>npm start</code> 时，默认项目和其他勾选自动启动的项目会一起启动。切换默认项目后，首页立即指向新项目；如果它尚未运行，请点击启动。</p>
-      <h3>添加项目</h3><p>先在服务器准备好项目目录和依赖，再填写启动命令。端口会以 <code>PORT</code> 传入，服务需要监听对应的本机端口。无端口项目只检查进程是否存活。</p>
+      <h3>静态项目</h3><p>将项目放在 <code>public/文件夹名/index.html</code>，控制台会自动扫描。点击“启动”，运行后再点标题打开项目。停止后，原地址也无法访问。</p>
+      <p>移出文件夹后，项目会停止并从列表隐藏，配置和日志保留。放回同名目录后可重新启动。</p>
+      <h3>手动添加其他服务</h3><p>先在服务器准备好项目目录和依赖，再填写启动命令。端口会以 <code>PORT</code> 传入，服务需要监听对应的本机端口。无端口项目只检查进程是否存活。</p>
       <h3>操作和排错</h3><p>勾选多行即可批量操作。点击项目名称打开运行中的站点，点击“日志”查看输出。修改启动参数后需重启该项目。删除配置不会删除源文件。</p>
     </div>
   </dialog>

@@ -1,10 +1,15 @@
 import { createReadStream } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
-const publicDir = await realpath(resolve(import.meta.dirname, 'public'));
+const publicRoot = await realpath(resolve(import.meta.dirname, 'public'));
+// 后台按游戏目录独立启动；单独运行 server.mjs 时仍提供整个 public 目录。
+const publicDir = process.argv[2] === '--game' ? await realpath(process.cwd()) : publicRoot;
+if (process.argv[2] === '--game' && dirname(publicDir) !== publicRoot) {
+  throw new Error('游戏工作目录必须是 public 下的独立子目录');
+}
 const host = process.env.HOST ?? '0.0.0.0';
 const portValue = process.env.PORT ?? '3000';
 const port = Number(portValue);

@@ -21,7 +21,6 @@ const icons = {
   terminal: 'M4 5l7 7-7 7 M12 19h8', pause: 'M8 5v14 M16 5v14',
   copy: 'M9 9h12v12H9z M5 15H3V3h12v2', expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   collapse: 'M9 3v6H3m12-6v6h6m0 6h-6v6m-6 0v-6H3',
-  cat: 'M4 10 3 3l6 3a13 13 0 0 1 6 0l6-3-1 7a8.2 8.2 0 0 1-8 11 8.2 8.2 0 0 1-8-11 M8 12v1m8-1v1m-5 3 1 1 1-1',
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${icons[name]}"/></svg>`;
 for (const span of all('[data-i]')) span.innerHTML = icon(span.dataset.i);
@@ -30,7 +29,7 @@ const labels = { running: '运行中', stopped: '已停止', starting: '启动�
 const actions = { start: '启动', stop: '停止', restart: '重启', delete: '删除', edit: '编辑', log: '日志' };
 const selected = new Set();
 const busy = new Map();
-let projects = [], visible = [], token = '', requestNumber = 0, editing = null, deleting = null;
+let projects = [], visible = [], requestNumber = 0, editing = null, deleting = null;
 let logId = '', cursor = 0, paused = false, logRequest = 0;
 const projectById = (id) => projects.find((p) => p.id === id);
 
@@ -46,13 +45,12 @@ function toast(text, error = false) {
 async function api(path, method = 'GET', body, signal) {
   const response = await fetch('/admin/api' + path, {
     // 管理接口不允许跨源跳转；只向同源接口发送来源，不携带页面路径和参数。
-    method, signal, mode: 'same-origin', referrerPolicy: 'strict-origin',
-    headers: { 'X-Altare': 'dashboard', 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+    method, signal, mode: 'same-origin', credentials: 'same-origin', referrerPolicy: 'strict-origin',
+    headers: { 'X-Altare': 'dashboard', 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (response.status === 401 && path !== '/login') {
-    token = '';
-    if (!$('login').hidden) throw new Error('登录会话未生效，请检查后台配置。');
+    if ($('workspace').hidden) throw new Error('登录会话已过期或未生效，请重新验证。');
     // 过期时清除页面内存中的项目配置、日志和未提交的表单。
     location.reload();
   }
@@ -73,7 +71,8 @@ function uptime(project) {
 function projectRow(p) {
   const working = p.operation || busy.has(p.id);
   const running = p.status === 'running';
-  const url = running && (p.url || (p.activePort && (p.isDefault ? '/' : `/p/${p.id}/`)));
+  const route = p.isDefault ? '/' : `/p/${p.id}/`;
+  const url = running && (p.publicRoute || p.url || (p.activePort && route));
   const name = `<span class="ellipsis" title="${escape(p.name)}">${escape(p.name)}</span>`;
   const description = escape(p.description || p.cwd);
   const button = (key, compact = false) => {
@@ -82,14 +81,14 @@ function projectRow(p) {
   };
   return `<tr data-id="${p.id}" class="${selected.has(p.id) ? 'selected' : ''}">
     <td class="check"><input type="checkbox" aria-label="选择 ${escape(p.name)}" ${selected.has(p.id) ? 'checked' : ''}></td>
-    <td><div class="project-cell"><span class="project-icon ${p.id === 'jimao' ? 'cat' : ''}">${icon(p.id === 'jimao' ? 'cat' : 'terminal')}</span>
+    <td><div class="project-cell"><span class="project-icon">${icon(p.publicRoute ? 'playCircle' : 'terminal')}</span>
       <div class="project-info"><div class="project-title">${url ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${name}${icon('open')}</a>` : name}${p.isDefault ? '<span class="tag">默认</span>' : ''}</div>
       <div class="description" title="${description}">${description}</div></div></div></td>
     <td><span class="badge ${p.status}"><i></i>${labels[p.status]}</span>${p.needsRestart ? '<div class="needs-restart">重启后生效</div>' : ''}</td>
     <td class="port">${p.activePort ?? p.port ?? '—'}</td><td><code title="${escape(p.command)}">${escape(p.command)}</code></td>
     <td class="uptime">${uptime(p)}</td><td><div class="actions">
       ${button(running || (p.status === 'failed' && p.pid) ? 'stop' : 'start')}${button('restart')}${button('log')}
-      <span class="divider"></span>${button('edit', true)}${button('delete', true)}
+      <span class="divider"></span>${button('edit', true)}${p.publicRoute ? '' : button('delete', true)}
     </div></td></tr>` + (p.status === 'failed' && p.lastError ? `<tr class="reason"><td colspan="7">${escape(p.lastError)}</td></tr>` : '');
 }
 
@@ -116,7 +115,7 @@ function render() {
   }
   $('projects').innerHTML = visible.map(projectRow).join('');
   $('empty').hidden = !!visible.length;
-  $('empty').textContent = projects.length ? '没有匹配的项目，请调整搜索或筛选条件。' : '还没有项目，点击“新增项目”添加第一个项目。';
+  $('empty').textContent = projects.length ? '没有匹配的项目，请调整搜索或筛选条件。' : '将含 index.html 的项目文件夹放入 public，或点击“新增项目”手动添加。';
   reflectSelection();
 }
 
@@ -138,7 +137,7 @@ function setPaused(value) {
 }
 
 async function updateLogs() {
-  if (!logId || paused || !token) return;
+  if (!logId || paused) return;
   const current = ++logRequest;
   try {
     const data = await api(`/projects/${logId}/logs?after=${cursor}`);
@@ -192,7 +191,7 @@ async function refresh(signal) {
     await updateLogs();
   } catch (error) {
     if (request !== requestNumber) return;
-    if (!$('login').hidden) throw error;
+    if ($('workspace').hidden) throw error;
     $('connection').innerHTML = '<i></i>未连接';
     $('connection').className = 'offline';
     $('problem').hidden = false;
@@ -234,6 +233,9 @@ async function edit(id) {
     $('form-title').textContent = id ? '编辑项目' : '新增项目';
     $('form-error').textContent = '';
     for (const name of ['name', 'description', 'cwd', 'command', 'port', 'url']) fields[name].value = p[name] ?? '';
+    fields.cwd.readOnly = !!p.publicRoute;
+    fields.port.required = !!p.publicRoute;
+    fields.url.disabled = !!p.publicRoute;
     fields.timeout.value = p.startupTimeoutMs / 1000;
     fields.env.value = p.env && Object.keys(p.env).length ? JSON.stringify(p.env, null, 2) : '';
     fields.isDefault.checked = fields.isDefault.disabled = p.isDefault;
@@ -389,15 +391,20 @@ $('auth').onsubmit = async (event) => {
   if (signIn.disabled || $('login').hidden) return;
   const code = digits(otp.value);
   if (!/^\d{6}$/.test(code)) return loginError('请输入 6 位数字验证码。');
+  return enterDashboard(code);
+};
+
+async function enterDashboard(code) {
   loginError('');
   signIn.disabled = otp.readOnly = true;
   signIn.textContent = '正在验证…';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    const result = await api('/login', 'POST', { code }, controller.signal);
-    if (!result?.token) throw new Error('未收到登录会话，请稍后重试。');
-    token = result.token;
+    if (code) {
+      const result = await api('/login', 'POST', { code, session: 'cookie' }, controller.signal);
+      if (!result?.ok) throw new Error('未收到登录会话，请稍后重试。');
+    }
     signIn.textContent = '正在载入…';
     await refresh(controller.signal);
     otp.value = '';
@@ -406,7 +413,8 @@ $('auth').onsubmit = async (event) => {
     $('login').hidden = true;
     $('topbar').hidden = $('workspace').hidden = false;
   } catch (error) {
-    token = '';
+    $('login').hidden = false;
+    updateCountdown();
     loginError(controller.signal.aborted ? '登录超时，请重试。' :
       error.name === 'TypeError' ? '无法连接后台，请检查网络后重试。' : error.message);
   } finally {
@@ -414,19 +422,21 @@ $('auth').onsubmit = async (event) => {
     signIn.disabled = otp.readOnly = false;
     signIn.textContent = '登录';
   }
-};
+}
+// 后台验证 Cookie 后才会隐藏登录表单，仍须成功读取项目列表才能展示控制台。
+if ($('login').hidden) enterDashboard();
+
 $('logout').onclick = async () => {
   $('logout').disabled = true;
   try { await api('/logout', 'POST', {}); }
   catch (error) { toast(`退出失败：${error.message}`, true); $('logout').disabled = false; return; }
-  token = '';
   location.reload();
 };
 setInterval(() => {
   for (const cell of all('.uptime')) cell.textContent = uptime(projectById(cell.closest('tr').dataset.id));
 }, 1000);
 async function poll() {
-  if (!document.hidden && token && $('login').hidden) await refresh();
+  if (!document.hidden && !$('workspace').hidden) await refresh();
   setTimeout(poll, 2000);
 }
 poll();

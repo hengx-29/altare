@@ -16,7 +16,7 @@ async function shutdown() {
 try {
   if (!/^\d+$/.test(port) || Number(port) > 65535) throw new Error('PORT 必须是 0 到 65535 之间的整数');
   app = await createApplication({
-    rootDir, dataDir, sitePort: Number(port) === 3001 ? 3002 : 3001,
+    rootDir, dataDir, managerPort: Number(port),
     publicOrigin: process.env.MANAGER_PUBLIC_ORIGIN,
   });
   app.server.listen(Number(port), host);

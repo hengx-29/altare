@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
@@ -30,8 +30,20 @@ async function setup(t, options = {}) {
   });
   await writeFile(join(dataDir, 'admin-totp.json'), JSON.stringify({ secret: testKey, lastStep: -1 }));
   let clock = 59000;
+  // 只装入本用例需要的目录，避免本地新增项目改变测试的首项和项目数。
+  const appRoot = join(dataDir, 'fixture');
+  const publicDir = join(appRoot, 'public');
+  await mkdir(publicDir, { recursive: true });
+  await copyFile(join(rootDir, 'server.mjs'), join(appRoot, 'server.mjs'));
+  if (options.fixture) await options.fixture(publicDir);
+  else {
+    for (const folder of ['Hurricane-Sonic-3D', 'jimao']) {
+      await mkdir(join(publicDir, folder));
+      await copyFile(join(rootDir, 'public', folder, 'index.html'), join(publicDir, folder, 'index.html'));
+    }
+  }
   app = await createApplication({
-    rootDir, dataDir, sitePort: await freePort(), now: () => clock, publicOrigin: options.publicOrigin,
+    rootDir: appRoot, dataDir, sitePort: await freePort(), jimaoPort: await freePort(), now: () => clock, publicOrigin: options.publicOrigin,
   });
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
@@ -47,19 +59,71 @@ async function setup(t, options = {}) {
     assert.equal(login.status, 200);
     token = (await login.json()).token;
   }
-  return { ...app, url, call, dataDir, advance(ms) { clock += ms; } };
+  return { ...app, url, call, dataDir, publicDir, advance(ms) { clock += ms; } };
 }
 
-test('原站点继续作为首页，管理台、资源和接口使用独立路径', async (t) => {
+test('控制台扫描 public 一级目录，新项目启动前和停止后均不能访问', async (t) => {
+  const { manager, url, call, publicDir: dir } = await setup(t, { fixture: async (root) => {
+    await writeFile(join(root, 'index.html'), '不单独计数');
+    await mkdir(join(root, 'assets', 'nested'), { recursive: true });
+    await writeFile(join(root, 'assets', 'nested', 'index.html'), '不递归');
+    await mkdir(join(root, 'demo'));
+    await writeFile(join(root, 'demo', 'index.html'), '没有标题');
+  } });
+  const list = async () => (await (await call('/projects')).json()).projects;
+  assert.deepEqual(manager.list().map(p => p.name), ['demo']);
+  assert.equal((await manager.startAutomatic()).succeeded, 1);
+  const folder = '新项目 v1.0';
+  const route = `/${encodeURIComponent(folder)}/`;
+  const html = '<TITLE> 新项目 &amp; 示例 </TITLE>';
+  await mkdir(join(dir, folder));
+  await writeFile(join(dir, folder, 'index.html'), html);
+  await writeFile(join(dir, folder, 'asset.txt'), 'hello');
+  const [projects, same] = await Promise.all([list(), list()]);
+  assert.deepEqual(same, projects);
+  assert.equal(projects.length, 2);
+  const project = projects[1];
+  assert.equal(project.name, '新项目 & 示例');
+  assert.equal(project.publicRoute, route);
+  assert.equal(project.status, 'stopped');
+  assert.notEqual(project.port, projects[0].port);
+  assert.equal((await fetch(url + route)).status, 503);
+  const path = `/projects/${project.id}`;
+  assert.equal((await call(path + '/start', 'POST', {})).status, 200);
+  assert.equal(await (await fetch(url + route)).text(), html);
+  assert.equal(await (await fetch(url + route + 'asset.txt?v=1')).text(), 'hello');
+  assert.equal((await call(path + '/stop', 'POST', {})).status, 200);
+  for (const prefix of [route, `/p/${project.id}/`]) assert.equal((await fetch(url + prefix)).status, 503);
+  assert.equal((await call(path + '/start', 'POST', {})).status, 200);
+  await rm(join(dir, folder, 'index.html'));
+  assert.deepEqual((await list()).map(p => p.name), ['demo']);
+  assert.equal((await fetch(url + route)).status, 404);
+  assert.equal((await fetch(url + `/p/${project.id}/`)).status, 404);
+  await writeFile(join(dir, folder, 'index.html'), '<title>更新后的标题</title>');
+  const restored = (await list())[1];
+  assert.equal(restored.name, '更新后的标题');
+  assert.equal(restored.status, 'stopped');
+  assert.equal(restored.port, project.port);
+});
+
+test('两款游戏独立启停，固定路由不随默认首页切换，管理台保持可用', async (t) => {
   const { manager, url, call } = await setup(t);
   const start = manager.startAutomatic();
-  const page = await fetch(url + '/?from=test');
-  assert.equal(page.status, 200);
-  assert.equal(await page.text(), await readFile(join(rootDir, 'public/index.html'), 'utf8'));
+  const home = await readFile(join(rootDir, 'public/Hurricane-Sonic-3D/index.html'));
+  const cats = await readFile(join(rootDir, 'public/jimao/index.html'));
+  assert.ok(home.includes('<title>飓风音速 · HURRICANE SONIC</title>'));
+  assert.ok(cats.includes('<title>几猫3A大作</title>'));
+  async function checkPage(path, expected) {
+    const response = await fetch(url + path);
+    assert.equal(response.status, 200, path);
+    assert.ok(Buffer.from(await response.arrayBuffer()).equals(expected), path);
+  }
+  await checkPage('/?from=test', home);
   assert.equal((await start).succeeded, 1);
-  const head = await fetch(url + '/p/jimao/', { method: 'HEAD' });
-  assert.equal(head.status, 200);
-  assert.ok(+head.headers.get('content-length') > 1000000);
+  await checkPage('/Hurricane-Sonic-3D/', home);
+  await checkPage('/p/Hurricane-Sonic-3D/', home);
+  assert.equal((await fetch(url + '/jimao/')).status, 503);
+  assert.equal((await fetch(url + '/p/jimao/')).status, 503);
   assert.equal((await fetch(url + '/p/unknown/')).status, 404);
   assert.equal((await fetch(url + '/admin/data/projects.json')).status, 404);
   const admin = await fetch(url + '/admin');
@@ -69,10 +133,28 @@ test('原站点继续作为首页，管理台、资源和接口使用独立路�
   assert.doesNotMatch(html, /TOTP|ADMIN_TOKEN|admin-token|长期密钥|绑定验证器|启动日志/);
   for (const file of ['app.js', 'styles.css']) assert.equal((await fetch(url + '/admin/' + file)).status, 200);
   const { projects } = await (await call('/projects')).json();
-  assert.equal(projects[0].status, 'running');
-  assert.ok(projects[0].isDefault);
+  assert.deepEqual(projects.map(p => [p.id, p.name, p.isDefault, p.status]), [
+    ['Hurricane-Sonic-3D', '飓风音速 · HURRICANE SONIC', true, 'running'],
+    ['jimao', '几猫3A大作', false, 'stopped'],
+  ]);
+  assert.notEqual(projects[0].port, projects[1].port);
+  assert.equal((await call('/projects/jimao/start', 'POST', {})).status, 200);
+  await checkPage('/jimao/', cats);
+  await checkPage('/p/jimao/index.html?from=test', cats);
+  const redirect = await fetch(url + '/jimao?a=1', { redirect: 'manual' });
+  assert.equal(redirect.headers.get('location'), '/jimao/?a=1');
+  assert.equal((await fetch(url + '/p/Hurricane-Sonic-3D/jimao/index.html')).status, 404);
+  const head = await fetch(url + '/p/jimao/', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(Number(head.headers.get('content-length')), cats.length);
+  await checkPage('/', home);
+  assert.equal((await call('/projects/jimao', 'PUT', { isDefault: true })).status, 200);
+  await checkPage('/', cats);
+  await checkPage('/Hurricane-Sonic-3D/', home);
   assert.equal((await call('/projects/jimao/stop', 'POST', {})).status, 200);
   assert.equal((await fetch(url)).status, 503);
+  assert.equal((await fetch(url + '/jimao/')).status, 503);
+  await checkPage('/p/Hurricane-Sonic-3D/', home);
   assert.equal((await fetch(url + '/admin')).status, 200);
 });
 
@@ -194,6 +276,47 @@ test('本机和反向代理均要求动态码登录，长期密钥不能直接�
   assert.equal((await call('/login', 'POST', { code: '287082' })).status, 401);
 });
 
+test('控制台 Cookie 固定有效 72 小时，刷新不会续期，过期后恢复验证页', async (t) => {
+  const { call, url, advance } = await setup(t, { anonymous: true });
+  const login = await call('/login', 'POST', { code: '287082', session: 'cookie' });
+  assert.equal(login.status, 200);
+  assert.deepEqual(await login.json(), { ok: true });
+  const cookie = login.headers.get('set-cookie');
+  assert.match(cookie, /^altare_session=[\w-]{43};/);
+  for (const flag of ['HttpOnly', 'SameSite=Strict', 'Path=/admin', 'Max-Age=259200']) {
+    assert.ok(cookie.split('; ').includes(flag), flag);
+  }
+  const headers = { Cookie: cookie.split(';')[0] };
+  const page = async () => (await fetch(url + '/admin', { headers })).text();
+  const read = () => call('/projects', 'GET', undefined, headers);
+  advance(72 * 3600000 - 1);
+  const html = await page();
+  assert.match(html, /<section id="login"[^>]* hidden/);
+  assert.ok(!html.includes(headers.Cookie.split('=')[1]));
+  const list = await read();
+  assert.equal(list.status, 200);
+  assert.equal(list.headers.get('set-cookie'), null);
+  assert.equal((await call('/projects', 'GET', undefined, { ...headers, 'X-Altare': '' })).status, 401);
+  assert.equal((await call('/projects', 'GET', undefined, { ...headers, 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  advance(1);
+  assert.equal((await read()).status, 401);
+  assert.doesNotMatch(await page(), /<section id="login"[^>]* hidden/);
+});
+
+test('HTTPS 控制台使用 Secure Cookie，退出后即使重新带上旧 Cookie 也不能访问', async (t) => {
+  const origin = 'https://console.example.org';
+  const { call } = await setup(t, { anonymous: true, publicOrigin: origin });
+  const login = await call('/login', 'POST', { code: '287082', session: 'cookie' }, { Origin: origin });
+  const cookie = login.headers.get('set-cookie');
+  assert.match(cookie, /; Secure/);
+  const headers = { Origin: origin, Cookie: cookie.split(';')[0] };
+  assert.equal((await call('/projects', 'GET', undefined, headers)).status, 200);
+  const logout = await call('/logout', 'POST', {}, headers);
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal((await call('/projects', 'GET', undefined, headers)).status, 401);
+});
+
 test('连续输错动态码后暂时限流，已有会话与首页不受影响', async (t) => {
   const { call, advance } = await setup(t);
   for (let i = 0; i < 5; i++) assert.equal((await call('/login', 'POST', { code: '000000' })).status, 401);
@@ -219,6 +342,10 @@ test('HTTP 增删改查、默认项目切换、批量失败隔离、代理请求
     import { createServer } from 'node:http';
     console.log('echo ready');
     createServer(async (req, res) => {
+      if (req.url === '/cookies') {
+        res.setHeader('Set-Cookie', ['altare_session=project; Path=/admin', 'theme=dark']);
+        return res.end(req.headers.cookie);
+      }
       let body = '';
       for await (const chunk of req) body += chunk;
       res.end(req.url + ':' + body);
@@ -240,12 +367,15 @@ test('HTTP 增删改查、默认项目切换、批量失败隔离、代理请求
     const result = await fetch(url + prefix + '/a?q=1', { method: 'POST', body: 'test' });
     assert.equal(await result.text(), '/a?q=1:test');
   }
+  const cookies = await fetch(url + '/cookies', { headers: { Cookie: 'theme=light; altare_session=example' } });
+  assert.equal(await cookies.text(), 'theme=light');
+  assert.deepEqual(cookies.headers.getSetCookie(), ['theme=dark']);
   const logs = await (await call(path + '/logs')).json();
   assert.ok(logs.entries.some((e) => e.message.includes('echo ready')));
   assert.equal((await (await call(path + '/logs?after=' + logs.cursor)).json()).entries.length, 0);
   assert.equal((await call(path + '/restart', 'POST', {})).status, 200);
   assert.equal((await call(path, 'DELETE')).status, 200);
   const { projects } = await (await call('/projects')).json();
-  assert.equal(projects.length, 1);
+  assert.equal(projects.length, 2);
   assert.equal(projects[0].isDefault, true);
 });
