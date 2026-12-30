@@ -1,6 +1,6 @@
 import { once } from 'node:events';
-import { join, resolve } from 'node:path';
-import { createApplication, resolveToken } from './lib/manager-app.mjs';
+import { resolve } from 'node:path';
+import { createApplication } from './lib/manager-app.mjs';
 
 const rootDir = import.meta.dirname;
 const dataDir = resolve(rootDir, process.env.MANAGER_DATA_DIR || 'data');
@@ -15,8 +15,7 @@ async function shutdown() {
 
 try {
   if (!/^\d+$/.test(port) || Number(port) > 65535) throw new Error('PORT 必须是 0 到 65535 之间的整数');
-  const token = await resolveToken(host, dataDir, process.env.ADMIN_TOKEN);
-  app = await createApplication({ rootDir, dataDir, token, sitePort: Number(port) === 3001 ? 3002 : 3001 });
+  app = await createApplication({ rootDir, dataDir, sitePort: Number(port) === 3001 ? 3002 : 3001 });
   app.server.listen(Number(port), host);
   await once(app.server, 'listening');
   process.once('SIGINT', shutdown);
@@ -24,7 +23,10 @@ try {
   const displayHost = host === '0.0.0.0' ? 'localhost' : host.includes(':') ? `[${host}]` : host;
   const base = `http://${displayHost}:${app.server.address().port}`;
   console.log(`默认项目：${base}/\n管理后台：${base}/admin`);
-  if (token) console.log(process.env.ADMIN_TOKEN?.trim() ? '后台已启用 ADMIN_TOKEN 登录' : `请从服务器文件读取管理口令：${join(dataDir, 'admin-token')}`);
+  console.log(`2FA 密钥状态：${app.secretCreated ? '首次生成' : '沿用已有'}。请持久化数据目录：${dataDir}`);
+  console.log('请妥善保护启动日志，持有以下密钥即可生成管理后台的登录动态码。');
+  console.log(`2FA 长期密钥（Base32）：${app.startupSecret}`);
+  console.log('验证器手动添加：基于时间 / SHA-1 / 6 位 / 30 秒。登录时只输入动态码。');
   const { results } = await app.manager.startAutomatic();
   for (const result of results) {
     if (result.ok) console.log(`已启动：${result.project.name}`);

@@ -5,10 +5,12 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import test from 'node:test';
-import { createApplication, resolveToken } from '../lib/manager-app.mjs';
+import { createApplication } from '../lib/manager-app.mjs';
 
 const rootDir = resolve(import.meta.dirname, '..');
 const api = '/admin/api';
+// RFC 6238 附录 B 的公开 SHA-1 测试数据。59 秒时 8 位码为 94287082。
+const testKey = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 async function freePort() {
   const socket = createServer().listen(0, '127.0.0.1');
   await once(socket, 'listening');
@@ -25,16 +27,24 @@ async function setup(t, options = {}) {
     assert.ok(resolve(dataDir).startsWith(resolve(tmpdir()) + sep));
     await rm(dataDir, { recursive: true, force: true });
   });
-  app = await createApplication({ rootDir, dataDir, sitePort: await freePort(), ...options });
+  await writeFile(join(dataDir, 'admin-totp.json'), JSON.stringify({ secret: testKey, lastStep: -1 }));
+  let clock = 59000;
+  app = await createApplication({ rootDir, dataDir, sitePort: await freePort(), now: () => clock });
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
   const url = `http://127.0.0.1:${app.server.address().port}`;
+  let token;
   const call = (path, method = 'GET', body, headers) => fetch(url + api + path, {
     method, headers: { 'Content-Type': 'application/json', 'X-Altare': 'dashboard',
-      ...(options.token && { Authorization: `Bearer ${options.token}` }), ...headers },
+      ...(token && { Authorization: `Bearer ${token}` }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { ...app, url, call, dataDir };
+  if (!options.anonymous) {
+    const login = await call('/login', 'POST', { code: '287082' });
+    assert.equal(login.status, 200);
+    token = (await login.json()).token;
+  }
+  return { ...app, url, call, dataDir, advance(ms) { clock += ms; } };
 }
 
 test('原站点继续作为首页，管理台、资源和接口使用独立路径', async (t) => {
@@ -50,7 +60,11 @@ test('原站点继续作为首页，管理台、资源和接口使用独立路�
   assert.equal((await fetch(url + '/p/unknown/')).status, 404);
   assert.equal((await fetch(url + '/admin/data/projects.json')).status, 404);
   const admin = await fetch(url + '/admin');
-  assert.match(await admin.text(), /项目管理/);
+  const html = await admin.text();
+  assert.match(html, /项目管理/);
+  assert.match(html, /autocomplete="one-time-code"/);
+  assert.ok(html.includes('2FA 长期密钥'), '绑定提示应与启动日志中的密钥名称一致');
+  assert.doesNotMatch(html, /TOTP|ADMIN_TOKEN|admin-token/);
   for (const file of ['app.js', 'styles.css']) assert.equal((await fetch(url + '/admin/' + file)).status, 200);
   const { projects } = await (await call('/projects')).json();
   assert.equal(projects[0].status, 'running');
@@ -60,8 +74,8 @@ test('原站点继续作为首页，管理台、资源和接口使用独立路�
   assert.equal((await fetch(url + '/admin')).status, 200);
 });
 
-test('远程访问要求管理口令，拒绝跨站、非 JSON 和无效参数', async (t) => {
-  const { url, call, dataDir } = await setup(t, { token: 'test-only-key' });
+test('受保护的管理接口拒绝未登录、跨站、非 JSON 和无效参数', async (t) => {
+  const { url, call } = await setup(t);
   assert.equal((await fetch(url + api + '/projects')).status, 401);
   assert.equal((await call('/projects', 'GET', undefined, { Authorization: 'Bearer invalid' })).status, 401);
   assert.equal((await call('/projects')).status, 200);
@@ -71,17 +85,50 @@ test('远程访问要求管理口令，拒绝跨站、非 JSON 和无效参数',
   assert.equal((await call('/projects', 'POST', { name: 'x', port: -1 })).status, 400);
   assert.equal((await call('/projects/missing')).status, 404);
   assert.equal((await call('/projects/jimao/logs?after=-1')).status, 400);
-  assert.equal(await resolveToken('127.0.0.1', dataDir, ''), '');
-  assert.equal(await resolveToken('0.0.0.0', dataDir, 'given'), 'given');
-  const generated = await resolveToken('0.0.0.0', dataDir, '');
-  assert.ok(generated.length >= 32);
-  assert.equal(await resolveToken('0.0.0.0', dataDir, ''), generated);
 });
 
-test('本机管理也拒绝无自定义请求头的写入及代理转发', async (t) => {
+test('本机和反向代理均要求动态码登录，长期密钥不能直接作为口令', async (t) => {
+  const { call, url } = await setup(t, { anonymous: true });
+  assert.equal((await call('/projects')).status, 401);
+  assert.equal((await call('/projects', 'GET', undefined, { Authorization: `Bearer ${testKey}` })).status, 401);
+  assert.equal((await call('/projects/jimao/logs')).status, 401);
+  assert.equal((await call('/projects/jimao/start', 'POST', {})).status, 401);
+  assert.equal((await call('/login', 'POST', { code: '287082' }, { Origin: 'https://other.example' })).status, 403);
+  assert.equal((await call('/login', 'POST', { code: '287082' }, { 'X-Altare': '' })).status, 403);
+  assert.equal((await call('/login', 'POST', { code: testKey })).status, 400);
+  assert.equal((await call('/login', 'POST', { code: 287082 })).status, 400);
+  const login = await call('/login', 'POST', { code: '287082' }, { 'X-Forwarded-For': '192.0.2.2' });
+  assert.equal(login.status, 200);
+  assert.equal(login.headers.get('cache-control'), 'no-store');
+  const result = await login.json();
+  assert.match(result.token, /^[a-zA-Z0-9_-]{43}$/);
+  const headers = { Authorization: `Bearer ${result.token}` };
+  for (const path of ['/admin', '/admin/app.js', '/admin/api/projects', '/admin/api/projects/jimao/logs']) {
+    const text = await (await fetch(url + path, { headers })).text();
+    assert.ok(!text.includes(testKey));
+  }
+  assert.equal((await call('/projects', 'GET', undefined, headers)).status, 200);
+  assert.equal((await call('/logout', 'POST', {}, headers)).status, 200);
+  assert.equal((await call('/projects', 'GET', undefined, headers)).status, 401);
+  assert.equal((await call('/login', 'POST', { code: '287082' })).status, 401);
+});
+
+test('连续输错动态码后暂时限流，已有会话与首页不受影响', async (t) => {
+  const { call, advance } = await setup(t);
+  for (let i = 0; i < 5; i++) assert.equal((await call('/login', 'POST', { code: '000000' })).status, 401);
+  const limited = await call('/login', 'POST', { code: '000000' });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '60');
+  assert.equal((await call('/projects')).status, 200);
+  advance(61000);
+  assert.equal((await call('/login', 'POST', { code: '000000' })).status, 401);
+  advance(8 * 3600000);
+  assert.equal((await call('/projects')).status, 401);
+});
+
+test('本机管理也拒绝无自定义请求头的写入及不支持的方法', async (t) => {
   const { call } = await setup(t);
   assert.equal((await call('/projects/jimao', 'DELETE', undefined, { 'X-Altare': '' })).status, 403);
-  assert.equal((await call('/projects', 'GET', undefined, { 'X-Forwarded-For': '192.0.2.2' })).status, 403);
   assert.equal((await call('/projects', 'PUT', {})).status, 405);
 });
 

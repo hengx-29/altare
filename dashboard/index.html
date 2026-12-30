@@ -105,11 +105,22 @@
     </div>
   </dialog>
   <dialog id="login" aria-labelledby="login-title">
-    <form id="auth">
-      <div class="dialog-title"><h2 id="login-title">登录 Altare 控制台</h2></div>
-      <div class="fields"><label class="full">管理口令<input name="token" type="password" required autocomplete="current-password" placeholder="请输入管理口令"><small>使用服务器的 ADMIN_TOKEN 或数据目录下 admin-token 文件中的口令。</small></label>
-        <p class="error full" id="login-error" role="alert"></p></div>
-      <div class="buttons row"><button class="btn primary" type="submit">登录</button></div>
+    <form id="auth" method="dialog">
+      <div class="brand" id="login-brand">Altare</div>
+      <h2 id="login-title">登录项目控制台</h2>
+      <label for="otp">请输入 2FA 验证器中的 6 位动态码</label>
+      <input id="otp" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-describedby="login-error" required autofocus>
+      <p class="error" id="login-error" role="alert"></p>
+      <button class="btn primary" id="sign-in" type="submit">登录</button>
+      <details>
+        <summary>首次使用，如何绑定验证器？</summary>
+        <ol>
+          <li>在服务器启动日志中找到“<strong>2FA 长期密钥</strong>”，复制冒号后的 32 个字符。</li>
+          <li>在验证器中手动添加账户，粘贴密钥，选择基于时间的验证方式（SHA-1、6 位、30 秒）。</li>
+          <li>在上方输入验证器显示的动态码，不要输入长期密钥。每个动态码只能使用一次。</li>
+        </ol>
+      </details>
     </form>
   </dialog>
   <div id="toasts" aria-live="polite"></div>

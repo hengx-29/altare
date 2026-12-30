@@ -7,7 +7,8 @@
 - lib/project-store.mjs：配置校验、默认配置和串行原子持久化。
 - lib/project-logs.mjs：有界日志、轮转、历史恢复。
 - lib/project-manager.mjs：CRUD、项目状态、独立进程、生命周期与批量操作。
-- lib/manager-app.mjs：createApplication({ rootDir, dataDir, token })，HTTP API、鉴权和管理页面。
+- lib/manager-app.mjs：createApplication({ rootDir, dataDir })，HTTP API、鉴权和管理页面。
+- lib/admin-auth.mjs：2FA 长期密钥持久化、动态码校验和登录会话。
 - manager.mjs：监听端口与退出清理。
 - dashboard/index.html、styles.css、app.js：管理界面。
 - test/manager.test.mjs：真实进程集成测试与持久化/隔离/进程树验证。
@@ -31,5 +32,11 @@
 - [x] 5. 更新 npm 配置与使用说明，运行完整测试，启动服务，使用模拟页面连接真实后台验证操作并进行独立审查。
 
 ## 进度
+
+### 动态码登录
+
+- [x] 用标准测试向量和临时数据目录验证 6 位登录、重放拒绝、限流、会话过期与退出。
+- [x] 接入启动日志、登录表单和受保护的管理接口，保留默认项目独立访问。
+- [x] 使用临时数据目录执行两次启动，验证密钥不变，检查页面交互并运行完整测试。
 
 保留 server.mjs + public/index.html 独立服务。管理入口由 manager.mjs 提供，默认项目始终自动运行，应用配置及运行数据不上传至 GitHub。

@@ -49,10 +49,10 @@ async function api(path, method = 'GET', body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json();
-  if (response.status === 401) {
+  if (response.status === 401 && path !== '/login') {
     token = '';
-    if (!$('login').open) $('login').showModal();
-    else $('login-error').textContent = data.error;
+    // 过期时清除页面内存中的项目配置、日志和未提交的表单。
+    location.reload();
   }
   if (!response.ok) throw new Error(data.error || `请求失败（${response.status}）`);
   return data;
@@ -172,11 +172,10 @@ async function refresh() {
         changed = true;
       }
     }
-    $('logout').hidden = !result.protected;
+    $('logout').hidden = false;
     $('problem').hidden = true;
     $('connection').innerHTML = '<i></i>服务在线';
     $('connection').className = 'online';
-    if ($('login').open) $('login').close();
     if (changed) {
       render();
       $('log-project').replaceChildren(...projects.map((p) => new Option(p.name, p.id)));
@@ -326,21 +325,51 @@ $('expand').onclick = () => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && $('console').classList.contains('expanded')) $('expand').click();
 });
+$('login-brand').prepend(document.querySelector('.topbar .brand svg').cloneNode(true));
 $('login').oncancel = (event) => event.preventDefault();
+$('login').showModal();
+$('otp').onpaste = (event) => {
+  const digits = event.clipboardData.getData('text').replace(/\s/g, '');
+  event.preventDefault();
+  if (/^\d{6}$/.test(digits)) {
+    $('otp').value = digits;
+    $('login-error').textContent = '';
+  } else {
+    $('login-error').textContent = '请粘贴 6 位动态码，不要粘贴长期密钥。';
+  }
+};
 $('auth').onsubmit = async (event) => {
   event.preventDefault();
-  token = $('auth').elements.token.value.trim();
-  $('auth').reset();
+  if ($('sign-in').disabled) return;
+  $('sign-in').disabled = true;
+  $('sign-in').textContent = '正在验证…';
   $('login-error').textContent = '';
-  await refresh();
-  if ($('login').open && !$('login-error').textContent) $('login-error').textContent = '连接失败，请重试';
+  try {
+    const result = await api('/login', 'POST', { code: $('otp').value });
+    token = result.token;
+    $('auth').reset();
+    $('login').close();
+    await refresh();
+  } catch (error) {
+    $('login-error').textContent = error.message;
+    $('otp').select();
+  } finally {
+    $('sign-in').disabled = false;
+    $('sign-in').textContent = '登录';
+  }
 };
-$('logout').onclick = () => location.reload();
+$('logout').onclick = async () => {
+  $('logout').disabled = true;
+  try { await api('/logout', 'POST', {}); }
+  catch (error) { toast(`退出失败：${error.message}`, true); $('logout').disabled = false; return; }
+  token = '';
+  location.reload();
+};
 setInterval(() => {
   for (const cell of all('.uptime')) cell.textContent = uptime(projectById(cell.closest('tr').dataset.id));
 }, 1000);
 async function poll() {
-  if (!document.hidden && !$('login').open) await refresh();
+  if (!document.hidden && token) await refresh();
   setTimeout(poll, 2000);
 }
 poll();
