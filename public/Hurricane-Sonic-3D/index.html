@@ -757,13 +757,13 @@ function boot(){
  const pivot=group(scene),{body,wheels}=car(pivot),fx=effects(pivot),audio=motor($('sound'));
  studio(scene,renderer);
  let scale=1,portrait=false,ratio=1,base=1;
- const initial=[.785,.486,1],view=initial.slice(),aim=initial.slice(),damp=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt)),bound=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const initial=[.976,.283,1.023],view=initial.slice(),aim=initial.slice(),damp=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt)),bound=(v,a,b)=>Math.max(a,Math.min(b,v));
  function resize(){
   let w=canvas.clientWidth,h=canvas.clientHeight;portrait=w/h<.84;
   camera.aspect=w/h;scale=Math.max(portrait?7.86:9.97,6.88*camera.aspect)/camera.aspect;
   base=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2880000/(w*h)));
   renderer.setPixelRatio(base*ratio);renderer.setSize(w,h,false);
-  camera.setViewOffset(w,h,0,h*(portrait?.051:.009),w,h);camera.updateProjectionMatrix()
+  camera.setViewOffset(w,h,0,h*(portrait?.051:.0036),w,h);camera.updateProjectionMatrix()
  }
  window.addEventListener('resize',resize);resize();
  const buttons=[...document.querySelectorAll('[data-drive]')],directions={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
