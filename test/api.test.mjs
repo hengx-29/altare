@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { hash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -29,13 +30,15 @@ async function setup(t, options = {}) {
   });
   await writeFile(join(dataDir, 'admin-totp.json'), JSON.stringify({ secret: testKey, lastStep: -1 }));
   let clock = 59000;
-  app = await createApplication({ rootDir, dataDir, sitePort: await freePort(), now: () => clock });
+  app = await createApplication({
+    rootDir, dataDir, sitePort: await freePort(), now: () => clock, publicOrigin: options.publicOrigin,
+  });
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
   const url = `http://127.0.0.1:${app.server.address().port}`;
   let token;
   const call = (path, method = 'GET', body, headers) => fetch(url + api + path, {
-    method, headers: { 'Content-Type': 'application/json', 'X-Altare': 'dashboard',
+    method, mode: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Altare': 'dashboard',
       ...(token && { Authorization: `Bearer ${token}` }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -73,6 +76,22 @@ test('原站点继续作为首页，管理台、资源和接口使用独立路�
   assert.equal((await fetch(url + '/admin')).status, 200);
 });
 
+test('后台样式和脚本各自按文件内容生成版本号，换码不改变资源地址', async (t) => {
+  const { url, advance } = await setup(t, { anonymous: true });
+  const html = await (await fetch(url + '/admin')).text();
+  advance(30000);
+  const next = await (await fetch(url + '/admin/')).text();
+  for (const [file, attr, type] of [['styles.css', 'href', 'text/css'], ['app.js', 'src', 'text/javascript']]) {
+    const bytes = await readFile(join(rootDir, 'dashboard', file));
+    const path = `/admin/${file}?v=${hash('sha256', bytes).slice(0, 16)}`;
+    for (const page of [html, next]) assert.ok(page.includes(`${attr}="${path}"`), `未引用 ${path}`);
+    const response = await fetch(url + path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type').split(';')[0], type);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  }
+});
+
 test('登录页仅提供验证码输入和服务器换码时间，不显示绑定说明和控制台内容', async (t) => {
   const { url, advance } = await setup(t, { anonymous: true });
   for (const [path, time] of [['/admin', 59000], ['/admin/', 60000]]) {
@@ -101,6 +120,52 @@ test('受保护的管理接口拒绝未登录、跨站、非 JSON 和无效参�
   assert.equal((await call('/projects', 'POST', { name: 'x', port: -1 })).status, 400);
   assert.equal((await call('/projects/missing')).status, 404);
   assert.equal((await call('/projects/jimao/logs?after=-1')).status, 400);
+});
+
+test('代理改写 Host 时，浏览器同源登录、读取项目和退出正常，跨站请求仍被拒绝', async (t) => {
+  const { call, url } = await setup(t, { anonymous: true });
+  const origin = 'https://console.example.org';
+  const headers = { Origin: origin, Referer: origin + '/', 'Sec-Fetch-Site': 'same-origin' };
+  const login = (overrides = {}) => call('/login', 'POST', { code: '287082' }, { ...headers, ...overrides });
+  for (const overrides of [
+    { 'Sec-Fetch-Site': 'same-site' }, { 'Sec-Fetch-Site': 'cross-site' },
+    { 'Sec-Fetch-Site': 'none' }, { 'X-Altare': '' }, { Referer: 'https://other.example/' },
+    { Origin: 'null', Referer: 'null/' }, { Origin: 'http://other.example', Referer: 'http://other.example/' },
+  ]) assert.equal((await login(overrides)).status, 403);
+  const forwarded = { Origin: origin, 'X-Forwarded-Host': 'console.example.org' };
+  assert.equal((await call('/login', 'POST', { code: '287082' }, forwarded)).status, 403);
+  const wrongMode = await fetch(url + api + '/login', {
+    method: 'POST', headers: { ...headers, 'X-Altare': 'dashboard', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: '287082' }),
+  });
+  assert.equal(wrongMode.status, 403);
+  const response = await login();
+  assert.equal(response.status, 200);
+  const session = { ...headers, Authorization: 'Bearer ' + (await response.json()).token };
+  assert.equal((await call('/projects', 'GET', undefined, session)).status, 200);
+  assert.equal((await call('/logout', 'POST', {}, session)).status, 200);
+});
+
+test('指定公网来源时只接受精确匹配的 HTTPS 来源，不依赖代理转发浏览器标记', async (t) => {
+  const origin = 'https://console.example.org:8443';
+  const { call, url } = await setup(t, { anonymous: true, publicOrigin: origin + '/' });
+  for (const other of [url, 'https://console.example.org', 'https://other.example', 'null']) {
+    const headers = { Origin: other, Referer: other + '/', 'Sec-Fetch-Site': 'same-origin' };
+    assert.equal((await call('/login', 'POST', { code: '287082' }, headers)).status, 403);
+  }
+  const cross = { Origin: origin, 'Sec-Fetch-Site': 'cross-site' };
+  assert.equal((await call('/login', 'POST', { code: '287082' }, cross)).status, 403);
+  assert.equal((await call('/login', 'POST', { code: '287082' })).status, 403);
+  const login = await call('/login', 'POST', { code: '287082' }, { Origin: origin });
+  assert.equal(login.status, 200);
+  const session = { Authorization: 'Bearer ' + (await login.json()).token };
+  assert.equal((await call('/projects', 'GET', undefined, session)).status, 200);
+});
+
+test('拒绝将非 HTTPS、通配符或带路径的地址配置为后台公网来源', async () => {
+  for (const publicOrigin of ['http://console.example.org', 'https://*.example.org', 'https://example.org/admin', 'null']) {
+    await assert.rejects(createApplication({ rootDir, publicOrigin }), /MANAGER_PUBLIC_ORIGIN/);
+  }
 });
 
 test('本机和反向代理均要求动态码登录，长期密钥不能直接作为口令', async (t) => {

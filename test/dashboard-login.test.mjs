@@ -61,6 +61,11 @@ test('空白或不完整验证码有即时反馈，不请求服务器；有效�
   assert.equal(nodes['sign-in'].disabled, true);
   await Promise.all([first, submit('001234')]);
   assert.deepEqual(calls.map(c => c.path), ['/admin/api/login', '/admin/api/projects']);
+  for (const { options } of calls) {
+    assert.equal(options.mode, 'same-origin');
+    assert.equal(options.referrerPolicy, 'strict-origin');
+    assert.equal(options.headers['X-Altare'], 'dashboard');
+  }
   assert.equal(JSON.parse(calls[0].options.body).code, '001234');
   assert.equal(calls[1].options.headers.Authorization, 'Bearer session');
   assert.equal(nodes.workspace.hidden, false);

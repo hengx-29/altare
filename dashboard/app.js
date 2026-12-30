@@ -45,7 +45,9 @@ function toast(text, error = false) {
 
 async function api(path, method = 'GET', body, signal) {
   const response = await fetch('/admin/api' + path, {
-    method, signal, headers: { 'X-Altare': 'dashboard', 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+    // 管理接口不允许跨源跳转；只向同源接口发送来源，不携带页面路径和参数。
+    method, signal, mode: 'same-origin', referrerPolicy: 'strict-origin',
+    headers: { 'X-Altare': 'dashboard', 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (response.status === 401 && path !== '/login') {
