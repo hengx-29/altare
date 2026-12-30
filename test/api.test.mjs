@@ -63,8 +63,7 @@ test('原站点继续作为首页，管理台、资源和接口使用独立路�
   const html = await admin.text();
   assert.match(html, /项目管理/);
   assert.match(html, /autocomplete="one-time-code"/);
-  assert.ok(html.includes('2FA 长期密钥'), '绑定提示应与启动日志中的密钥名称一致');
-  assert.doesNotMatch(html, /TOTP|ADMIN_TOKEN|admin-token/);
+  assert.doesNotMatch(html, /TOTP|ADMIN_TOKEN|admin-token|长期密钥|绑定验证器|启动日志/);
   for (const file of ['app.js', 'styles.css']) assert.equal((await fetch(url + '/admin/' + file)).status, 200);
   const { projects } = await (await call('/projects')).json();
   assert.equal(projects[0].status, 'running');
@@ -72,6 +71,23 @@ test('原站点继续作为首页，管理台、资源和接口使用独立路�
   assert.equal((await call('/projects/jimao/stop', 'POST', {})).status, 200);
   assert.equal((await fetch(url)).status, 503);
   assert.equal((await fetch(url + '/admin')).status, 200);
+});
+
+test('登录页仅提供验证码输入和服务器换码时间，不显示绑定说明和控制台内容', async (t) => {
+  const { url, advance } = await setup(t, { anonymous: true });
+  for (const [path, time] of [['/admin', 59000], ['/admin/', 60000]]) {
+    const response = await fetch(url + path);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const html = await response.text();
+    const form = html.match(/<form id="auth"[\s\S]*?<\/form>/)?.[0] ?? '';
+    assert.ok(form.includes('novalidate') && !form.includes('method="dialog"'));
+    assert.match(form, /id="sign-in"[^>]*type="submit"/);
+    assert.match(form, /role="timer"/);
+    assert.ok(form.includes(`data-server-time="${time}"`) && form.includes('data-period="30000"'));
+    assert.doesNotMatch(form, /<details|<summary|绑定|密钥|日志|SHA-1|placeholder=/);
+    assert.ok(html.includes('id="workspace" hidden') && !html.includes(testKey));
+    advance(1000);
+  }
 });
 
 test('受保护的管理接口拒绝未登录、跨站、非 JSON 和无效参数', async (t) => {

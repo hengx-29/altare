@@ -8,9 +8,35 @@
   <script type="module" src="/admin/app.js"></script>
 </head>
 <body>
-  <header class="topbar">
+  <section id="login" aria-label="登录项目控制台">
+    <svg class="login-waves" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <path id="wave" d="M-80 460C220 90 358 802 768 518S1280 54 1520 336"/>
+        <g id="waves"><use href="#wave"/><use href="#wave" y="12"/><use href="#wave" y="24"/><use href="#wave" y="36"/></g>
+      </defs>
+      <use href="#waves"/><use href="#waves" y="48"/><use href="#waves" y="96"/><use href="#waves" y="144"/>
+    </svg>
+    <form id="auth" method="post" novalidate>
+      <div class="brand" id="login-brand"><svg viewBox="0 0 36 36" aria-hidden="true"><g id="altare-mark"><path fill="#a59aff" d="M2 27 15 5q3-5 6 0l4 7-5 8-2-4-8 14H4q-4 0-2-3"/><path fill="#7561ff" d="M14 30 25 12l9 15q2 3-2 3h-6l-2-4-3 4Z"/></g></svg>Altare</div>
+      <div class="code-heading">
+        <label for="otp">2FA 验证码</label>
+        <span id="code-timer" role="timer" aria-label="距离验证码更新">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle id="timer-ring" cx="10" cy="10" r="8" pathLength="1" stroke-dasharray="1"/></svg>
+          <span id="countdown" data-server-time="{{serverTime}}" data-period="{{period}}"></span>
+        </span>
+      </div>
+      <div class="code-field">
+        <input id="otp" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" aria-label="6 位 2FA 验证码" aria-describedby="login-error" required autofocus>
+        <div id="otp-slots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <p class="error" id="login-error" role="alert"></p>
+      <button class="btn primary" id="sign-in" type="submit">登录</button>
+    </form>
+  </section>
+  <header class="topbar" id="topbar" hidden>
     <div class="wrap row">
-      <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#a59aff" d="M2 27 15 5q3-5 6 0l4 7-5 8-2-4-8 14H4q-4 0-2-3"/><path fill="#7561ff" d="M14 30 25 12l9 15q2 3-2 3h-6l-2-4-3 4Z"/></svg>Altare</div>
+      <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><use href="#altare-mark"/></svg>Altare</div>
       <span class="divider"></span><span class="subtitle">项目控制台</span>
       <div class="spacer"></div>
       <span id="connection" role="status"><i></i>正在连接</span>
@@ -19,7 +45,7 @@
       <button id="logout" hidden><span data-i="logout"></span>退出</button>
     </div>
   </header>
-  <main class="wrap">
+  <main class="wrap" id="workspace" hidden>
     <div class="row heading">
       <h1>项目管理</h1><div class="spacer"></div>
       <button class="btn" id="refresh" aria-label="刷新"><span data-i="refresh"></span><span class="wide">刷新</span></button>
@@ -103,25 +129,6 @@
       <h3>添加项目</h3><p>先在服务器准备好项目目录和依赖，再填写启动命令。端口会以 <code>PORT</code> 传入，服务需要监听对应的本机端口。无端口项目只检查进程是否存活。</p>
       <h3>操作和排错</h3><p>勾选多行即可批量操作。点击项目名称打开运行中的站点，点击“日志”查看输出。修改启动参数后需重启该项目。删除配置不会删除源文件。</p>
     </div>
-  </dialog>
-  <dialog id="login" aria-labelledby="login-title">
-    <form id="auth" method="dialog">
-      <div class="brand" id="login-brand">Altare</div>
-      <h2 id="login-title">登录项目控制台</h2>
-      <label for="otp">请输入 2FA 验证器中的 6 位动态码</label>
-      <input id="otp" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
-             maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-describedby="login-error" required autofocus>
-      <p class="error" id="login-error" role="alert"></p>
-      <button class="btn primary" id="sign-in" type="submit">登录</button>
-      <details>
-        <summary>首次使用，如何绑定验证器？</summary>
-        <ol>
-          <li>在服务器启动日志中找到“<strong>2FA 长期密钥</strong>”，复制冒号后的 32 个字符。</li>
-          <li>在验证器中手动添加账户，粘贴密钥，选择基于时间的验证方式（SHA-1、6 位、30 秒）。</li>
-          <li>在上方输入验证器显示的动态码，不要输入长期密钥。每个动态码只能使用一次。</li>
-        </ol>
-      </details>
-    </form>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
 </body>
