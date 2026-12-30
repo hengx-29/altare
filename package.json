@@ -2,9 +2,10 @@
   "name": "jimao-html-server",
   "version": "1.0.0",
   "private": true,
-  "description": "几猫 HTML 页面的 Node.js 静态文件服务",
+  "description": "Altare 多项目启动管理后台，默认运行几猫3A大作",
   "scripts": {
-    "start": "node server.mjs",
+    "start": "node manager.mjs",
+    "start:site": "node server.mjs",
     "test": "node --test"
   },
   "engines": {

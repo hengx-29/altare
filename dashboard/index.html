@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>项目管理 · Altare</title>
+  <link rel="stylesheet" href="/admin/styles.css">
+  <script type="module" src="/admin/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap row">
+      <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#a59aff" d="M2 27 15 5q3-5 6 0l4 7-5 8-2-4-8 14H4q-4 0-2-3"/><path fill="#7561ff" d="M14 30 25 12l9 15q2 3-2 3h-6l-2-4-3 4Z"/></svg>Altare</div>
+      <span class="divider"></span><span class="subtitle">项目控制台</span>
+      <div class="spacer"></div>
+      <span id="connection" role="status"><i></i>正在连接</span>
+      <span class="divider"></span>
+      <button id="help" aria-label="使用说明" title="使用说明"><span data-i="help"></span><span class="wide">使用说明</span></button>
+      <button id="logout" hidden><span data-i="logout"></span>退出</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="row heading">
+      <h1>项目管理</h1><div class="spacer"></div>
+      <button class="btn" id="refresh" aria-label="刷新"><span data-i="refresh"></span><span class="wide">刷新</span></button>
+      <button class="btn primary" id="add"><span data-i="plus"></span>新增项目</button>
+    </div>
+    <div id="problem" role="alert" hidden></div>
+    <section class="metrics" aria-label="项目概览与筛选">
+      <button data-filter=""><span class="tile" data-i="layers"></span><span>全部项目<strong>0</strong></span></button>
+      <button data-filter="running"><span class="tile" data-i="playCircle"></span><span>运行中<strong>0</strong></span></button>
+      <button data-filter="stopped"><span class="tile" data-i="stopCircle"></span><span>已停止<strong>0</strong></span></button>
+      <button data-filter="failed"><span class="tile" data-i="alert"></span><span>运行异常<strong>0</strong></span></button>
+    </section>
+    <section class="panel" aria-label="项目列表">
+      <div class="toolbar row">
+        <label class="search"><span data-i="search"></span><input type="search" id="query" aria-label="搜索项目" placeholder="搜索项目名称、命令或端口"></label>
+        <label class="picker"><select id="status" aria-label="筛选运行状态">
+          <option value="">全部状态</option><option value="running">运行中</option><option value="stopped">已停止</option>
+          <option value="failed">运行异常</option><option value="starting">启动中</option><option value="stopping">停止中</option>
+        </select><span data-i="down"></span></label>
+        <div class="spacer"></div>
+        <div class="batch row">
+          <span id="selection"></span>
+          <button class="btn" data-batch="start" disabled><span data-i="play"></span>批量启动</button>
+          <button class="btn" data-batch="stop" disabled><span data-i="stop"></span>批量停止</button>
+          <button class="btn" data-batch="restart" disabled><span data-i="restart"></span>批量重启</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr>
+          <th class="check"><input type="checkbox" id="all" aria-label="全选筛选结果"></th>
+          <th>项目名称</th><th>运行状态</th><th>端口</th><th>启动命令</th><th>运行时长</th><th>操作</th>
+        </tr></thead>
+        <tbody id="projects"></tbody>
+      </table>
+      <p id="empty">正在加载项目…</p>
+    </section>
+    <section class="console" aria-label="运行日志" id="console">
+      <div class="row console-bar">
+        <h2><span data-i="terminal"></span>运行日志</h2>
+        <label class="picker"><select id="log-project" aria-label="查看项目日志"></select><span data-i="down"></span></label>
+        <div class="spacer"></div>
+        <button id="pause" title="暂停或恢复日志更新"><i></i><span class="wide">实时更新</span><span data-i="pause"></span></button>
+        <span class="divider"></span>
+        <button id="copy" title="复制日志" aria-label="复制日志"><span data-i="copy"></span></button>
+        <button id="expand" title="展开日志" aria-label="展开日志"><span data-i="expand"></span></button>
+      </div>
+      <div id="log-body" tabindex="0"><div id="log-hint"></div><div id="logs"></div></div>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="form-title">
+    <form id="config">
+      <div class="dialog-title row"><h2 id="form-title">新增项目</h2><button type="button" data-close aria-label="关闭"><span data-i="close"></span></button></div>
+      <div class="fields">
+        <label>项目名称 <b>*</b><input name="name" maxlength="80" placeholder="例如：文档站点" required></label>
+        <label>项目说明<input name="description" maxlength="500" placeholder="选填"></label>
+        <label class="full">工作目录 <b>*</b><input name="cwd" maxlength="1024" required placeholder="例如：./projects/docs 或 D:\sites\docs"><small>填写服务器上的目录，相对路径以 Altare 根目录为准。</small></label>
+        <label class="full">启动命令 <b>*</b><input name="command" maxlength="2000" placeholder="例如：npm start" required></label>
+        <label>服务端口<input type="number" min="1" max="65535" name="port" placeholder="无端口可留空"></label>
+        <label>启动超时（秒）<input type="number" name="timeout" min="1" max="120" step="0.001" required></label>
+        <label class="full">访问地址<input type="url" name="url" maxlength="2048" placeholder="选填，默认使用后台代理地址"></label>
+        <label class="full">环境变量（JSON 对象）<textarea name="env" rows="2" spellcheck="false" placeholder='例如：{"NODE_ENV": "production"}'></textarea></label>
+        <div class="options full">
+          <label><input type="checkbox" name="isDefault">设为默认项目</label>
+          <label><input type="checkbox" name="autoStart">随后台自动启动</label>
+          <small>默认项目始终随 npm start 启动，首页转发到其服务端口。</small>
+        </div>
+        <p class="error full" id="form-error" role="alert"></p>
+      </div>
+      <div class="buttons row"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">保存配置</button></div>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <div class="dialog-title row"><h2 id="confirm-title">删除项目</h2><button data-close aria-label="关闭"><span data-i="close"></span></button></div>
+    <p class="message" id="confirm-message"></p>
+    <div class="buttons row"><button class="btn" data-close>取消</button><button class="btn danger" id="delete">确认删除</button></div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="dialog-title row"><h2 id="guide-title">使用说明</h2><button data-close aria-label="关闭"><span data-i="close"></span></button></div>
+    <div class="message">
+      <h3>默认项目</h3><p>执行 <code>npm start</code> 时，默认项目和其他勾选自动启动的项目会一起启动。切换默认项目后，首页立即指向新项目；如果它尚未运行，请点击启动。</p>
+      <h3>添加项目</h3><p>先在服务器准备好项目目录和依赖，再填写启动命令。端口会以 <code>PORT</code> 传入，服务需要监听对应的本机端口。无端口项目只检查进程是否存活。</p>
+      <h3>操作和排错</h3><p>勾选多行即可批量操作。点击项目名称打开运行中的站点，点击“日志”查看输出。修改启动参数后需重启该项目。删除配置不会删除源文件。</p>
+    </div>
+  </dialog>
+  <dialog id="login" aria-labelledby="login-title">
+    <form id="auth">
+      <div class="dialog-title"><h2 id="login-title">登录 Altare 控制台</h2></div>
+      <div class="fields"><label class="full">管理口令<input name="token" type="password" required autocomplete="current-password" placeholder="请输入管理口令"><small>使用服务器的 ADMIN_TOKEN 或数据目录下 admin-token 文件中的口令。</small></label>
+        <p class="error full" id="login-error" role="alert"></p></div>
+      <div class="buttons row"><button class="btn primary" type="submit">登录</button></div>
+    </form>
+  </dialog>
+  <div id="toasts" aria-live="polite"></div>
+</body>
+</html>
