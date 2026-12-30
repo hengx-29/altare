@@ -1,0 +1,13 @@
+{
+  "name": "jimao-html-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "几猫 HTML 页面的 Node.js 静态文件服务",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}
