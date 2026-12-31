@@ -172,6 +172,7 @@ function ensurePrivacy() {
     (actor !== null && actor !== undefined && actor !== ui.viewer) ||
     ui.viewer < 0
   ) {
+    if (modal.open) closeModal();
     const target = actor ?? game.leader;
     handoff.innerHTML = `<div class="handoff-content"><div class="lock-disc">${icon("lock", 28)}</div><div class="eyebrow" style="justify-content:center">PRIVATE HANDOFF</div><h2 style="margin-top:13px">请把屏幕交给${esc(game.players[target].name)}</h2><p>其他玩家请暂时移开视线。<br>确认后，只会显示你的私密操作。</p><button class="primary-btn" data-action="unlock" data-player="${target}">${icon("eye", 16)} 我是${esc(game.players[target].name)}，查看牌桌</button></div>`;
     if (!handoff.open) handoff.showModal();
@@ -183,6 +184,7 @@ function apply(action, { pump = true } = {}) {
     const before = game.players.map((p) => p.money);
     const previous = game;
     game = dispatch(game, action);
+    if (action.type === "COMMIT" && ui.modal === "hand") closeModal();
     void sound.transition(previous, game);
     ui.selected = [];
     ui.claim = null;
@@ -261,6 +263,7 @@ async function pumpBots() {
     try {
       const previous = game;
       game = dispatch(game, action);
+    if (action.type === "COMMIT" && ui.modal === "hand") closeModal();
       void sound.transition(previous, game);
     } catch (e) {
       toast(e.message);
@@ -396,6 +399,29 @@ function resultsTable() {
     })
     .join("")}</tbody></table>`;
 }
+function renderHandFold() {
+  const text = game.phase === "plan" && !game.players[viewer()]?.committed ? `已选 ${ui.selected.length} / ${game.slotsPerPlayer} 张` : `私有手牌 · ${ownTokens().length} 张`;
+  return `<section class="hand-panel hand-fold"><button class="hand-toggle" data-action="hand" aria-haspopup="dialog" aria-controls="modal"><span>${icon("cards",18)}<b>我的手牌</b><small>${text}</small></span><span>展开 ${icon("plus",14)}</span></button></section>`;
+}
+function renderHand() {
+  const id = viewer(), p = game.players[id], actor = requiredActor();
+  const usable = !ui.busy && (config.mode === "solo" || ui.viewer >= 0);
+  const locked = game.phase !== "plan" || !usable || p?.committed || actor !== id;
+  return `<div class="expanded-hand"><section class="hand-panel"><div class="hand-heading"><div><h2>${icon("lock", 14)}${esc(p?.name || "当前玩家")}的手牌 <span style="color:#74876b;font-size:10px">/ ${game.phase === "plan" ? "选择" + game.slotsPerPlayer + "张" : "仅自己可见"}</span></h2><p>每派遣一个角色，交200万保证金。撞角色会一起淘汰。</p></div><span class="private-label">${icon("eye", 12)} 仅你可见</span></div><div class="hand-cards">${(game.phase === "plan" ? ROLE_ORDER : ownTokens().map(t => t.role)).map(
+      (r) => {
+        const enabled = game.enabledRoles.includes(r),
+          tutorialLock = config.tutorial && game.round === 1 && r !== "thief";
+        return `<div class="hand-card-wrap">${roleCard(r, { button: true, selected: ui.selected.includes(r), disabled: locked || !enabled || tutorialLock })}<div class="card-detail ${enabled ? "" : "disabled"}">${!enabled ? (r === "mastermind" ? "7人及以上启用" : "本人数不启用") : ROLES[r].short}</div></div>`;
+      },
+    ).join(
+      "",
+    )}</div></section>${game.phase === "plan" && !p?.committed ? `<div class="hand-confirm">${mainButton("commit", "秘密派遣", locked || ui.selected.length !== game.slotsPerPlayer)}<small>已选 ${ui.selected.length} / ${game.slotsPerPlayer} 张 · 关闭面板保留选择</small></div>` : ""}</div>`;
+}
+function openHand() {
+  if (viewer() < 0) return;
+  ui.modal = "hand";
+  modalShell("我的私有手牌 · 关闭即收起", `<div class="modal-body">${renderHand()}</div>`);
+}
 function renderActions() {
   const id = viewer(),
     p = game.players[id],
@@ -406,15 +432,7 @@ function renderActions() {
   if (game.phase === "plan") {
     const ready = p?.committed,
       locked = !usable || ready || actor !== id;
-    return `<section class="hand-panel"><div class="hand-heading"><div><h2>${icon("lock", 14)}${esc(p?.name || "当前玩家")}的手牌 <span style="color:#74876b;font-size:10px">/ 选择${game.slotsPerPlayer}张</span></h2><p>每派遣一个角色，交200万保证金。撞角色会一起淘汰。</p></div><span class="private-label">${icon("eye", 12)} 仅你可见</span></div><div class="hand-cards">${ROLE_ORDER.map(
-      (r) => {
-        const enabled = game.enabledRoles.includes(r),
-          tutorialLock = config.tutorial && game.round === 1 && r !== "thief";
-        return `<div class="hand-card-wrap">${roleCard(r, { button: true, selected: ui.selected.includes(r), disabled: locked || !enabled || tutorialLock })}<div class="card-detail ${enabled ? "" : "disabled"}">${!enabled ? (r === "mastermind" ? "7人及以上启用" : "本人数不启用") : ROLES[r].short}</div></div>`;
-      },
-    ).join(
-      "",
-    )}</div></section>${actionBar(ready ? "你的派遣已保密提交" : ui.selected.length ? ui.selected.map((r) => ROLES[r].name).join(" ＋ ") : "选好你的角色，别急着告诉他们", ui.busy ? "其他玩家正在秘密派遣……" : ready ? "等待其他玩家完成派遣。" : config.tutorial && game.round === 1 ? "视频示例中，你派遣怪盗。其他玩家将按视频示例派遣。" : `本轮保证金 ${cash(game.slotsPerPlayer * 2)}万 · 当前资产 ${cash(p?.money || 0)}万`, mainButton("commit", `秘密派遣 · −${cash(game.slotsPerPlayer * 2)}万`, locked || ui.selected.length !== game.slotsPerPlayer))}`;
+    return `${renderHandFold()}${actionBar(ready ? "你的派遣已保密提交" : ui.selected.length ? ui.selected.map((r) => ROLES[r].name).join(" ＋ ") : "选好你的角色，别急着告诉他们", ui.busy ? "其他玩家正在秘密派遣……" : ready ? "等待其他玩家完成派遣。" : config.tutorial && game.round === 1 ? "视频示例中，你派遣怪盗。其他玩家将按视频示例派遣。" : `本轮保证金 ${cash(game.slotsPerPlayer * 2)}万 · 当前资产 ${cash(p?.money || 0)}万`, mainButton("commit", `秘密派遣 · −${cash(game.slotsPerPlayer * 2)}万`, locked || ui.selected.length !== game.slotsPerPlayer))}`;
   }
   if (game.phase === "declarations") {
     const t = game.tokens.find(
@@ -461,7 +479,7 @@ function renderActions() {
   }
   if (game.phase === "summary" || game.phase === "gameover") {
     const summary = game.summary;
-    return `<section class="public-panel">${game.phase === "gameover" ? `<div class="winner-banner">${icon("crown", 31)}<div class="panel-eyebrow" style="margin-top:10px">THE MONEY IS YOURS</div><h2>${esc(game.players[game.winner].name)}，漂亮收工。</h2><p>最终资产 ${cash(game.players[game.winner].money)}万 · ${game.players[game.winner].money >= 50 ? "达到5000万立即获胜" : "五轮资产最高，平手按首领顺时针判断"}</p></div>` : `<div class="panel-eyebrow">JOB ${String(game.round).padStart(2, "0")} · 行动结算</div><h2>${summary?.technicianAlone ? "技术员独存，赃款丢弃。" : "这票，分好了。"}</h2>${summary ? `<p>${summary.survivors.length ? `${cash(summary.poolBeforeSplit)}万 ÷ ${summary.survivors.length}个角色${summary.technicianAlone ? "，技术员另付500万" : `，向上凑整后每份${cash(summary.perShare)}万，储备现金补${cash(summary.reserveTopUp)}万`}` : "没有幸存角色；已按本桌明确裁定处置赃款，详见对局记录"}。</p>` : ""}`}${resultsTable()}</section>${actionBar(game.phase === "gameover" ? "这桌故事，记在账上。" : game.round === 5 ? "第五票结束，揭晓最终赢家" : `下一任首领：${esc(game.players[game.nextLeader]?.name || "待确认")}`, game.phase === "gameover" ? "可以导出记录，或另开一桌。" : config.tutorial && game.round === 1 ? "视频示例已复现，下一轮可自由选择角色。" : "角色牌全部收回，进出牌翻回参与面。", game.phase === "gameover" ? `<div class="button-row"><button class="secondary-btn" data-action="export">${icon("download", 14)} 导出记录</button>${mainButton("new", "再开一桌")}</div>` : mainButton("next", game.round === 5 ? "揭晓最终赢家" : "开始下一票"))}`;
+    return `<section class="public-panel">${game.phase === "gameover" ? `<div class="winner-banner">${icon("crown", 31)}<div class="panel-eyebrow" style="margin-top:10px">THE MONEY IS YOURS</div><h2>${esc(game.players[game.winner].name)}，漂亮收工。</h2><p>最终资产 ${cash(game.players[game.winner].money)}万 · ${game.players[game.winner].money >= 50 ? "达到5000万立即获胜" : "五轮资产最高，平手按首领顺时针判断"}</p></div>` : `<div class="panel-eyebrow">JOB ${String(game.round).padStart(2, "0")} · 行动结算</div><h2>${summary?.technicianAlone ? "技术员独存，赃款丢弃。" : "这票，分好了。"}</h2>${summary ? `<p>${summary.survivors.length ? `${cash(summary.poolBeforeSplit)}万 ÷ ${summary.survivors.length}个角色${summary.technicianAlone ? "，技术员另付500万" : `，向上凑整后每份${cash(summary.perShare)}万，储备现金补${cash(summary.reserveTopUp)}万`}` : "没有幸存角色；已按本桌明确裁定处置赃款，详见对局记录"}。</p>` : ""}`}<button class="icon-btn" data-action="standings" aria-label="查看资产明细" title="查看资产明细">${icon("chart",18)}</button></section>${actionBar(game.phase === "gameover" ? "这桌故事，记在账上。" : game.round === 5 ? "第五票结束，揭晓最终赢家" : `下一任首领：${esc(game.players[game.nextLeader]?.name || "待确认")}`, game.phase === "gameover" ? "可以导出记录，或另开一桌。" : config.tutorial && game.round === 1 ? "视频示例已复现，下一轮可自由选择角色。" : "角色牌全部收回，进出牌翻回参与面。", game.phase === "gameover" ? `<div class="button-row"><button class="secondary-btn" data-action="export">${icon("download", 14)} 导出记录</button>${mainButton("new", "再开一桌")}</div>` : mainButton("next", game.round === 5 ? "揭晓最终赢家" : "开始下一票"))}`;
   }
   return "";
 }
@@ -502,8 +520,13 @@ function renderSidebar() {
 }
 function render() {
   const pub = getPublicView(game), index = phaseIndex();
-  app.innerHTML = `<header class="site-header"><a class="brand brand-link" href="./play.html"><div class="brand-emblem">♠</div><div><div class="brand-name">百万美金</div><span class="brand-en">MILLIONS OF DOLLARS</span></div></a><nav class="top-nav" aria-label="主要导航"><a class="nav-btn" href="./play.html?mode=demo">自动演示</a><a class="nav-btn" href="./play.html">联机大厅</a><button class="nav-btn" data-action="rules">规则</button><button class="nav-btn" data-audio="open">声音</button><button class="nav-btn" data-action="new">新对局</button></nav><span class="local-status"><span class="dot"></span>本地自动保存</span></header><main class="play-screen"><div class="session-bar"><div><span class="eyebrow">YOUR PRIVATE TABLE</span><h1>${config.mode === "hotseat" ? "同屏轮流，藏好底牌" : "今晚，干票大的"}</h1></div><span class="session-tag">${game.players.length}人 · 首领 ${esc(game.players[game.leader].name)}</span><div class="session-tools"><button class="text-btn" data-action="history">记录</button><button class="text-btn" data-action="briefing">档案</button></div></div><div class="stage-layout"><section class="table-column" aria-label="公开牌桌"><div class="phase-bar"><div class="phases" aria-label="回合流程">${PHASES.map((p,i) => `<div class="phase-item ${i === index ? "active" : i < index ? "done" : ""}" ${i === index ? 'aria-current="step"' : ""}><span class="step-number">${i < index ? "✓" : i + 1}</span>${p.name}</div>`).join("")}</div><div class="round-counter"><strong>${String(game.round).padStart(2,"0")}</strong><small>/ 05</small></div></div>${renderBoard(pub)}<div class="table-caption"><span>${viewer() >= 0 ? esc(game.players[viewer()].name) + " <b>" + cash(game.players[viewer()].money) + "万</b>" : "私密交接中"}</span><span>${game.slotsPerPlayer === 2 ? "每人双角色" : "每人单角色"} · 5000万即胜</span></div></section><aside class="action-column" aria-label="当前操作"><div class="action-column-heading"><span>YOUR NEXT MOVE</span><b>当前行动</b></div>${renderActions()}</aside></div><div class="live-strip"><span class="live-dot"></span><p>${esc(game.log.at(-1)?.text || "选好角色后，秘密派遣")}</p><button class="text-btn" data-action="history">记录</button><button class="text-btn" data-action="rules">规则</button></div></main>`;
+  app.innerHTML = `<header class="site-header"><a class="brand brand-link" href="./play.html"><div class="brand-emblem">♠</div><div><div class="brand-name">百万美金</div><span class="brand-en">MILLIONS OF DOLLARS</span></div></a><nav class="top-nav" aria-label="主要导航"><a class="icon-btn" href="./play.html?mode=demo" aria-label="自动演示" title="自动演示">${icon("play",18)}</a><a class="icon-btn" href="./play.html" aria-label="联机大厅" title="联机大厅">${icon("home",18)}</a><button class="icon-btn" data-action="rules" aria-label="规则" title="规则">${icon("book",18)}</button><button class="icon-btn" data-audio="open" aria-label="声音设置" title="声音设置">${icon("sound",18)}</button><button class="icon-btn" data-action="new" aria-label="新对局" title="新对局">${icon("plus",18)}</button></nav><span class="local-status"><span class="dot"></span>本地自动保存</span></header><main class="play-screen"><div class="session-bar"><div><span class="eyebrow">YOUR PRIVATE TABLE</span><h1>${config.mode === "hotseat" ? "同屏轮流，藏好底牌" : "今晚，干票大的"}</h1></div><span class="session-tag">${game.players.length}人 · 首领 ${esc(game.players[game.leader].name)}</span><div class="session-tools"><button class="icon-btn" data-action="history" aria-label="记录" title="记录">${icon("clock",18)}</button><button class="icon-btn" data-action="briefing" aria-label="档案" title="档案">${icon("info",18)}</button></div></div><div class="stage-layout"><section class="table-column" aria-label="公开牌桌"><div class="phase-bar"><div class="phases" aria-label="回合流程">${PHASES.map((p,i) => `<div class="phase-item ${i === index ? "active" : i < index ? "done" : ""}" ${i === index ? 'aria-current="step"' : ""}><span class="step-number">${i < index ? "✓" : i + 1}</span>${p.name}</div>`).join("")}</div><div class="round-counter"><strong>${String(game.round).padStart(2,"0")}</strong><small>/ 05</small></div></div>${renderBoard(pub)}<div class="table-caption"><span>${viewer() >= 0 ? esc(game.players[viewer()].name) + " <b>" + cash(game.players[viewer()].money) + "万</b>" : "私密交接中"}</span><span>${game.slotsPerPlayer === 2 ? "每人双角色" : "每人单角色"} · 5000万即胜</span></div></section><aside class="action-column" aria-label="当前操作"><div class="action-column-heading"><span>YOUR NEXT MOVE</span><b>当前行动</b></div>${renderActions()}${game.phase !== "plan" && viewer() >= 0 ? renderHandFold() : ""}</aside></div><div class="live-strip"><span class="live-dot"></span><p>${esc(game.log.at(-1)?.text || "选好角色后，秘密派遣")}</p><button class="icon-btn" data-action="history" aria-label="记录" title="记录">${icon("clock",18)}</button><button class="icon-btn" data-action="rules" aria-label="规则" title="规则">${icon("book",18)}</button></div></main>`;
   ensurePrivacy();
+  if (modal.open && ui.modal === "hand") {
+    const focusedRole = document.activeElement?.dataset?.role;
+    openHand();
+    if (focusedRole) modal.querySelector?.(`[data-role="${focusedRole}"]`)?.focus();
+  }
 }
 function modalShell(title, body, footer = "") {
   modal.innerHTML = `<div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-action="close" aria-label="关闭面板">${icon("close", 16)}</button></div>${body}${footer}`;
@@ -714,6 +737,8 @@ document.addEventListener("click", (event) => {
     render();
     return;
   }
+  if (action === "hand") return openHand();
+  if (action === "standings") return modalShell("资产明细", `<div class="modal-body">${resultsTable()}</div>`);
   if (action === "rules") return openRules();
   if (action === "pending") return openPending();
   if (action === "history") return openHistory();

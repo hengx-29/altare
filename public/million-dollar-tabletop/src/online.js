@@ -2,7 +2,7 @@ import { createDemo, stepDemo, DEMO_CONVENTIONS } from "./demo.js";
 import { playerView } from "./player-view.js";
 import { ROLES, UNCERTAINTIES, ROLE_ORDER } from "./data.js";
 import { esc, cash, icon } from "./ui.js";
-import { header, homeView, lobbyView, tableView } from "./online-view.js";
+import { header, homeView, lobbyView, tableView, handView, demoSettings, resultTable } from "./online-view.js";
 import { createTableAudio, installAudioControls } from "./audio.js";
 
 const sound = createTableAudio();
@@ -32,6 +32,8 @@ const ui = {
   perspective: 4,
   chat: "",
   error: null,
+  panel: null,
+  resumeAfterPanel: false,
 };
 function toast(text) {
   const el = $("#toast");
@@ -115,8 +117,18 @@ function render() {
   }
   const chat = $("#chat-form input");
   if (chat) chat.value = ui.chat;
+  if (modal.open && ui.panel === "hand") {
+    const current = currentTable();
+    if (!current) closeModal();
+    else {
+      const focusedRole = document.activeElement?.dataset?.role;
+      setModalContent("我的私有手牌 · 关闭即收起", handView(current, { ...ui, demo: mode === "demo" }));
+      if (focusedRole) modal.querySelector?.(`[data-role="${focusedRole}"]`)?.focus();
+    }
+  }
 }
 function stopDemo() {
+  ui.resumeAfterPanel = false;
   demoGeneration++;
   sound.cancel();
   clearTimeout(demoTimer);
@@ -360,13 +372,47 @@ async function send(action) {
     render();
   }
 }
-function openModal(title, body) {
+function currentTable() {
+  if (mode === "demo" && demo) return { game: playerView(demo.game, ui.perspective), paused: false };
+  return mode === "room" && snapshot?.game ? snapshot : null;
+}
+function setModalContent(title, body) {
   modal.innerHTML = `<div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-do="close" aria-label="关闭面板">${icon("close", 16)}</button></div><div class="modal-body">${body}</div>`;
+}
+function openModal(title, body) {
+  ui.panel = null;
+  if (!modal.open && mode === "demo") {
+    ui.resumeAfterPanel = ui.playing;
+    ui.playing = false;
+    sound.cancel();
+    scheduleDemo();
+    render();
+  }
+  setModalContent(title, body);
   if (!modal.open) modal.showModal();
+}
+function finishPanel() {
+  if (modal.open) return;
+  const resume = ui.resumeAfterPanel;
+  ui.resumeAfterPanel = false;
+  ui.panel = null;
+  if (resume && mode === "demo" && demo?.game.phase !== "gameover") {
+    ui.playing = true;
+    scheduleDemo();
+  }
+  render();
 }
 function closeModal() {
   if (modal.open) modal.close();
+  finishPanel();
 }
+function openHand() {
+  const current = currentTable();
+  if (!current) return;
+  openModal("我的私有手牌 · 关闭即收起", handView(current, { ...ui, demo: mode === "demo" }));
+  ui.panel = "hand";
+}
+modal.addEventListener("close", finishPanel);
 function help() {
   openModal(
     "玩法、练习边界与连接",
@@ -509,6 +555,14 @@ document.addEventListener("click", async (e) => {
   const action = el.dataset.do;
   if (action === "close") return closeModal();
   if (action === "help") return help();
+  if (action === "hand") return openHand();
+  if (action === "standings") {
+    const current = currentTable();
+    if (current) openModal("资产明细", resultTable(current.game));
+    return;
+  }
+  if (action === "demo-settings" && mode === "demo")
+    return openModal("演示设置", demoSettings(currentTable().game, ui));
   if (action === "invite") return invite();
   if (action === "start-demo") return startDemo();
   if (action === "toggle-demo") {
@@ -566,8 +620,10 @@ document.addEventListener("click", async (e) => {
   if (action === "leave") return send({ type: "LEAVE" });
   if (action === "start-room")
     return send({ type: "START", leader: Number($("#start-leader").value) });
-  if (action === "commit")
+  if (action === "commit") {
+    closeModal();
     return send({ type: "COMMIT", roles: [...ui.selected] });
+  }
   if (action === "claim") return send({ type: "CLAIM", role: el.dataset.role });
   if (["offer", "transfer", "withdraw"].includes(action))
     return transaction(action);

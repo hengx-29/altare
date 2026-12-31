@@ -9,6 +9,13 @@ export const esc = (value) =>
   );
 export const cash = (n) => (n * 100).toLocaleString("zh-CN");
 const paths = {
+  home: "m3 10 9-7 9 7v11h-6v-7H9v7H3V10z",
+  cards: "M7 3h14v17H7zM3 6v15h14",
+  sound: "m3 9 5 0 5-5v16l-5-5H3V9zm14-2c3 3 3 7 0 10m3-13c5 5 5 11 0 16",
+  settings: "M4 7h16M4 17h16M8 4v6m8 4v6",
+  pause: "M8 4v16M16 4v16",
+  step: "m5 4 11 8-11 8V4zm14 0v16",
+  chart: "M4 20V10m8 10V4m8 16v-7M2 22h20",
   arrow: "M4 12h15m-6-6 6 6-6 6",
   book: "M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1zm0 0v15",
   clock: "M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",

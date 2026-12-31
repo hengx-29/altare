@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { createDemo, stepDemo } from '../public/million-dollar-tabletop/src/demo.js';
 import { playerView } from '../public/million-dollar-tabletop/src/player-view.js';
-import { tableView, header } from '../public/million-dollar-tabletop/src/online-view.js';
+import { tableView, header, handView } from '../public/million-dollar-tabletop/src/online-view.js';
 import { planAudio } from '../public/million-dollar-tabletop/src/audio.js';
 import * as engine from '../public/million-dollar-tabletop/src/engine.js';
 import * as data from '../public/million-dollar-tabletop/src/data.js';
@@ -41,6 +41,12 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
     assert.match(html, /aria-label="当前操作"/);
     assert.match(html, /data-do="history"/);
     assert.doesNotMatch(html, /undefined|NaN/);
+    const demoHtml = tableView(snapshot, { demo: true, playing: true, step: demo.step, narration: demo.narration, selected: [], delta: {} });
+    assert.match(demoHtml, /class="demo-event"/);
+    assert.match(demoHtml, /data-do="hand"/);
+    assert.match(demoHtml, /data-do="demo-settings"/);
+    assert.doesNotMatch(demoHtml, /class="hand-cards"|class="result-table"|id="demo-speed"|id="demo-perspective"/);
+    assert.match(handView(snapshot, { demo: true, selected: [] }), /class="hand-cards"/);
     seen.add(game.phase);
     context.nextGame = game; context.nextSelf = self;
     runInNewContext('game = nextGame; config.human = nextSelf; render();', context);
@@ -58,6 +64,20 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
     demo = next;
   }
   for (const phase of ['plan','declarations','negotiation','vote','heist','payout','summary','gameover']) assert.ok(seen.has(phase),phase);
+});
+
+test('单机手牌展开后选牌保留，私密交接关闭已展开的手牌', () => {
+  const { context, nodes } = soloPage();
+  runInNewContext('config.tutorial = false; config.mode = "solo"; config.human = 4; ui.busy = false; ui.selected = ["thief"]; openHand(); render();', context);
+  assert.equal(nodes['#modal'].open, true);
+  assert.match(nodes['#modal'].innerHTML, /aria-pressed="true"/);
+  assert.match(nodes['#modal'].innerHTML, /data-action="commit"/);
+  assert.doesNotMatch(nodes['#app'].innerHTML, /class="hand-cards"/);
+  runInNewContext('closeModal(); openHand();', context);
+  assert.match(nodes['#modal'].innerHTML, /aria-pressed="true"/);
+  runInNewContext('config.mode = "hotseat"; ui.viewer = -1; render();', context);
+  assert.equal(nodes['#modal'].open, false);
+  assert.equal(nodes['#handoff'].open, true);
 });
 
 test('两个入口均加载共享视口样式与声音控制，私密交接仍存在', async () => {

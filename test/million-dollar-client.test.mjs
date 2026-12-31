@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { createDemo, stepDemo } from '../public/million-dollar-tabletop/src/demo.js';
+import { playerView } from '../public/million-dollar-tabletop/src/player-view.js';
+import { handView, demoSettings, resultTable } from '../public/million-dollar-tabletop/src/online-view.js';
 
 const script = (await readFile(new URL('../public/million-dollar-tabletop/src/online.js', import.meta.url), 'utf8'))
   .replace(/^import [^\n]+\n/gm, '');
@@ -10,16 +13,21 @@ const script = (await readFile(new URL('../public/million-dollar-tabletop/src/on
 async function page(href) {
   const calls = [];
   const soundEvents = [];
+  const handlers = {};
+  const timers = new Map();
+  let timerId = 0;
   const nodes = Object.fromEntries(['#online-app', '#online-modal', '#toast'].map(id => [id, {
     innerHTML: '', open: false, classList: { add() {}, remove() {} },
-    showModal() { this.open = true; }, close() { this.open = false; },
+    listeners: {}, addEventListener(type, listener) { this.listeners[type] = listener; },
+    showModal() { this.open = true; }, close() { this.open = false; this.listeners.close?.(); },
   }]));
   const context = {
     URL, URLSearchParams, AbortController, AbortSignal, TextDecoder,
     location: new URL(href),
-    document: { querySelector: id => nodes[id] || null, addEventListener() {} },
+    document: { querySelector: id => nodes[id] || null, addEventListener(type, handler) { handlers[type] = handler; } },
     window: { addEventListener() {} }, sessionStorage: { getItem() { return null; } },
-    setTimeout() {}, clearTimeout() {}, esc: String, icon: () => '',
+    setTimeout(callback) { timers.set(++timerId, callback); return timerId; }, clearTimeout(id) { timers.delete(id); }, esc: String, icon: () => '',
+    createDemo, stepDemo, playerView, handView, demoSettings, resultTable,
     header: () => '', homeView: () => '', lobbyView: () => '', tableView: () => '',
     createTableAudio: () => ({ transition(before,after) { soundEvents.push({before,after}); }, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
     fetch: async (input, options = {}) => {
@@ -38,7 +46,7 @@ async function page(href) {
   };
   runInNewContext(script, context);
   await new Promise(resolve => setImmediate(resolve));
-  return { context, calls, nodes, soundEvents };
+  return { context, calls, nodes, soundEvents, handlers, timers };
 }
 
 for (const prefix of ['/', '/million-dollar-tabletop/', '/p/million-dollar-tabletop/']) {
@@ -94,4 +102,55 @@ test('本机邀请跨设备玩家时使用局域网地址，但保留后台对�
   runInNewContext('snapshot = { code: "123456" }; invite();', context);
   assert.match(nodes['#online-modal'].innerHTML, /href="http:\/\/10\.0\.0\.5:3000\/million-dollar-tabletop\/play\.html\?room=123456"/);
   assert.doesNotMatch(nodes['#online-modal'].innerHTML, /3999/);
+});
+
+test('演示弹窗暂停旧定时器，关闭恢复播放，手动暂停后关闭仍暂停', async () => {
+  const { context, nodes, timers } = await page('https://games.example/million-dollar-tabletop/');
+  context.startDemo(9);
+  const pending = [...timers.values()].at(-1);
+  context.openHand();
+  assert.equal(runInNewContext('ui.playing', context), false);
+  assert.equal(nodes['#online-modal'].open, true);
+  assert.match(nodes['#online-modal'].innerHTML, /class="hand-cards"/);
+  await pending();
+  assert.equal(runInNewContext('demo.step', context), 0);
+  context.closeModal();
+  assert.equal(runInNewContext('ui.playing', context), true);
+  runInNewContext('ui.playing = false; scheduleDemo();', context);
+  context.openHand();
+  // Escape 关闭走原生 close 事件，也必须保留手动暂停状态。
+  nodes['#online-modal'].close();
+  assert.equal(runInNewContext('ui.playing', context), false);
+});
+
+test('联机手牌选择在面板重绘和收起后保留，提交关闭面板并发送所选角色', async () => {
+  const { context, nodes, handlers, calls } = await page('https://games.example/million-dollar-tabletop/');
+  context.next = { code: '123456', revision: 1, self: 4, game: playerView(createDemo(6).game, 4), offers: [] };
+  runInNewContext('mode = "room"; snapshot = next; credential = {code:"123456",session:"seat"}; ui.connected = true; openHand();', context);
+  await handlers.click({ target: { closest: selector => selector.includes('select-role') ? { dataset: {role: 'thief'}, disabled: false } : null } });
+  assert.match(nodes['#online-modal'].innerHTML, /aria-pressed="true"/);
+  context.closeModal();
+  context.openHand();
+  assert.match(nodes['#online-modal'].innerHTML, /aria-pressed="true"/);
+  await handlers.click({ target: { closest: selector => selector === '[data-do]' ? { dataset: {do: 'commit'}, disabled: false } : null } });
+  assert.equal(nodes['#online-modal'].open, false);
+  const request = calls.find(call => call.url.pathname.endsWith('/action'));
+  assert.deepEqual(JSON.parse(request.options.body).action, {type: 'COMMIT', roles: ['thief']});
+});
+
+test('演示设置改速和切换视角后，关闭弹窗恢复演示且手牌来自新视角', async () => {
+  const { context, nodes, handlers } = await page('https://games.example/million-dollar-tabletop/');
+  context.startDemo(6);
+  await handlers.click({ target: { closest: selector => selector === '[data-do]' ? {dataset:{do:'demo-settings'}} : null } });
+  assert.match(nodes['#online-modal'].innerHTML, /id="demo-speed"/);
+  assert.equal(runInNewContext('ui.playing', context), false);
+  handlers.change({target:{id:'demo-speed',value:'50'}});
+  handlers.change({target:{id:'demo-perspective',value:'0'}});
+  assert.equal(runInNewContext('ui.speed', context), 50);
+  context.closeModal();
+  assert.equal(runInNewContext('ui.playing', context), true);
+  assert.equal(context.currentTable().game.self, 0);
+  context.openHand();
+  assert.equal(context.currentTable().game.self, 0);
+  assert.equal(runInNewContext('ui.playing', context), false);
 });

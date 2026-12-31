@@ -307,3 +307,82 @@
 @media (prefers-reduced-motion: reduce) {
   .tabletop-app *, .tabletop-app *:before, .tabletop-app *:after { animation: none !important; transition: none !important; }
 }
+
+/* 手牌按需展开，演示事件不承载完整手牌、设置或资产表。 */
+.tabletop-app .icon-btn { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; border-radius: 10px; cursor: pointer; }
+.tabletop-app .icon-btn:hover { background: #d6bd811c; color: var(--gold); }
+.tabletop-app .icon-btn:focus-visible, .hand-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tabletop-app .icon-btn:disabled { opacity: .35; cursor: default; }
+.tabletop-app .top-nav { gap: 5px; overflow: visible; }
+.tabletop-app .session-tools { display: flex; align-items: center; gap: 6px; }
+.tabletop-app .hand-fold { margin-top: auto; flex: 0 0 auto; }
+.hand-toggle { width: 100%; min-height: 44px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #d6bd8145; border-radius: 9px; color: var(--cream); background: #c8bb7610; cursor: pointer; }
+.hand-toggle > span { display: flex; align-items: center; gap: 7px; font-size: 11px; }
+.hand-toggle b { font-size: 12px; font-weight: 500; }
+.hand-toggle small { color: var(--muted); font-size: 10px; }
+.demo-screen .action-column { overflow: clip; display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 12px; }
+.demo-screen .action-column-heading { display: none; }
+.demo-event { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: clamp(8px,2dvh,22px); }
+.event-kicker, .event-context { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
+.demo-event h2 { margin: 0; font-size: clamp(20px,2.3vw,30px); line-height: 1.3; font-weight: 400; color: var(--gold); overflow-wrap: anywhere; }
+.demo-event .event-copy { margin: 0; font-size: clamp(13px,1.3vw,17px); line-height: 1.8; overflow-wrap: anywhere; }
+.event-context b { font-weight: 400; color: var(--gold); white-space: nowrap; }
+.expanded-hand .hand-panel { margin: 0; }
+.expanded-hand .hand-heading { margin: 0 0 14px; }
+.expanded-hand .hand-heading h2 { font-size: 15px; }
+.expanded-hand .hand-heading p { font-size: 11px; margin-top: 5px; }
+.expanded-hand .private-label { display: none; }
+.expanded-hand .hand-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; min-height: 0; padding: 4px; }
+.expanded-hand .hand-card-wrap { width: auto; min-width: 0; }
+.expanded-hand .hand-card-wrap .role-card { width: 100%; transform: none; }
+.expanded-hand .card-picture { aspect-ratio: auto; height: clamp(55px,15dvh,125px); }
+.expanded-hand .card-caption { justify-content: center; padding: 4px; }
+.expanded-hand .card-caption > small { display: none; }
+.expanded-hand .hand-card-wrap .card-detail { white-space: normal; font-size: 11px; line-height: 1.5; margin-top: 5px; }
+.hand-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.hand-confirm small { font-size: 11px; color: var(--muted); }
+.demo-settings { display: grid; gap: 18px; }
+.demo-settings p { font-size: 12px; color: var(--muted); }
+@media (orientation: landscape) and (max-height: 600px) {
+  .tabletop-app .icon-btn { width: 30px; height: 30px; min-height: 30px; border-radius: 8px; }
+  .demo-screen .action-column { padding: 10px; gap: 8px; }
+  .demo-event { gap: 7px; }
+  .demo-event h2 { font-size: 19px; }
+  .demo-event .event-copy { font-size: 12px; line-height: 1.55; }
+  .event-kicker, .event-context { font-size: 10px; }
+  .hand-toggle { min-height: 36px; padding: 7px; }
+  .hand-toggle > span { gap: 5px; font-size: 10px; }
+  .hand-toggle small { font-size: 9px; }
+  .tabletop-app .modal-head { padding: 10px 16px; }
+  .tabletop-app .modal-head h2 { font-size: 17px; }
+  .tabletop-app .modal-body { padding: 12px 16px; }
+  .expanded-hand .hand-heading { margin-bottom: 8px; }
+  .expanded-hand .hand-cards { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px; }
+  .expanded-hand .card-picture { height: clamp(38px,14dvh,72px); }
+  .expanded-hand .card-caption > span { font-size: 11px; }
+  .expanded-hand .hand-card-wrap .card-detail { font-size: 10px; }
+  .hand-confirm { margin-top: 10px; }
+}
+@media (orientation: portrait) and (max-width: 800px) {
+  .tabletop-app .session-tools { display: flex; gap: 4px; }
+  .tabletop-app .demo-screen .session-bar { flex-wrap: nowrap; min-height: 36px; }
+  .demo-screen .session-bar h1 { font-size: 14px; letter-spacing: 0; }
+  .demo-screen .session-bar .session-tag { display: none; }
+  .tabletop-app .demo-screen .stage-layout { grid-template-rows: minmax(0,1fr) clamp(180px,28dvh,230px); }
+  .demo-screen .action-column { gap: 8px; padding: 11px; }
+  .demo-event { gap: 6px; }
+  .demo-event h2 { font-size: 20px; }
+  .demo-event .event-copy { font-size: 12px; line-height: 1.6; }
+  .event-kicker, .event-context { font-size: 10px; }
+  .hand-toggle { min-height: 36px; padding: 7px; }
+  .expanded-hand .hand-cards { gap: 10px; }
+  .expanded-hand .card-picture { height: clamp(35px,10dvh,85px); }
+  .expanded-hand .card-caption > span { font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .demo-screen .action-column { padding: 8px; gap: 6px; }
+  .demo-event { gap: 4px; }
+  .demo-event h2 { font-size: 17px; }
+  .demo-event .event-copy { font-size: 11px; line-height: 1.5; }
+  .demo-event .event-context { display: none; }
+}
