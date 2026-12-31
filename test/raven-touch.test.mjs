@@ -57,12 +57,8 @@ function game({ prepared = true } = {}) {
     'var fn = { x: 100, y: 100, r: 40 };',
     "Mt.send('take', 0); Mt.send('load', 1000);",
     prepared ? "Mt.send('cock', 3000);" : '',
-    'var Js = rl({',
-    '  canvas, spot, zone: wheel, gun: Mt, model: () => Nt, busy: () => !!ue,',
-    "  wheel: Me, startSpin: zM, releaseSpin: np, prepare: () => ks('cock'),",
-    '  refresh: Qf, reset() {},',
-    '  interrupt: () => { bi.reset(); Ti = null; ri.resetPulses(); },',
-    '});',
+    'var De = canvas, ip = spot, tp = () => {};',
+    'var ' + section('Js=rl(', '),kf=') + ');',
     'globalThis.state = { gun: Mt, detector: bi, wheel: Me, gestures: Js, model: Nt };',
     'globalThis.orientation = $M;',
   ].join('\n'), context);
@@ -122,21 +118,56 @@ test('静止按住时轻微手指抖动不会阻断上挑击发', () => {
   assert.equal(page.gun.attempts, 1);
 });
 
-test('真正拖动视角会中断体感，松手后重新握稳才可击发', () => {
+test('待击发时按住并移动手指，仍可上挑击发且保留视角拖动', () => {
   const page = game();
   page.steady();
   page.pointer('pointerdown');
   page.pointer('pointermove', { y: 230 });
   assert.notEqual(page.model.touch.heldX, 0);
-  assert.equal(page.detector.armed, false);
+  page.flick();
+  assert.equal(page.gun.attempts, 1);
+});
+
+test('上挑过程中手指横向滑动超过阈值，不会丢失已经积累的体感动作', () => {
+  const page = game();
+  page.steady();
+  page.pointer('pointerdown');
+  page.sample(5190, 3);
+  page.pointer('pointermove', { x: 312 });
+  page.sample(5230, 7);
+  page.sample(5270, 13);
+  assert.equal(page.gun.attempts, 1);
+});
+
+test('先按住并拖动再握稳手机，也能在不松手的情况下上挑击发', () => {
+  const page = game();
+  page.pointer('pointerdown');
+  page.pointer('pointermove', { y: 230 });
+  page.steady();
+  page.flick();
+  assert.equal(page.gun.attempts, 1);
+});
+
+test('单纯长按或拖动画面，手机没有上挑时不会击发', () => {
+  const page = game();
+  page.pointer('pointerdown');
+  page.steady();
+  page.sample(8000);
+  page.pointer('pointermove', { y: 230 });
+  page.steady(8100);
+  page.sample(12000);
+  assert.equal(page.gun.attempts, 0);
+  assert.equal(page.gun.ready, true);
+});
+
+test('未待击发时拖动仍中断体感，避免视角操作触发装填或收枪', () => {
+  const page = game({ prepared: false });
+  page.pointer('pointerdown');
+  page.pointer('pointermove', { y: 230 });
+  assert.equal(page.gestures.active(), true);
+  page.steady();
   page.flick();
   assert.equal(page.gun.attempts, 0);
-  page.pointer('pointerup', { y: 230 });
-  page.flick(5300);
-  assert.equal(page.gun.attempts, 0);
-  page.steady(6000);
-  page.flick(6190);
-  assert.equal(page.gun.attempts, 1);
 });
 
 test('双指缩放期间暂停体感，全部松手后可重新上挑击发', () => {
