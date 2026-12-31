@@ -1,0 +1,61 @@
+import { ROLES } from "./data.js";
+export const esc = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+export const cash = (n) => (n * 100).toLocaleString("zh-CN");
+const paths = {
+  arrow: "M4 12h15m-6-6 6 6-6 6",
+  book: "M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1zm0 0v15",
+  clock: "M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
+  plus: "M12 5v14M5 12h14",
+  close: "m6 6 12 12M6 18 18 6",
+  info: "M12 11v6m0-10v1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
+  crown: "m3 6 4 5 5-7 5 7 4-5-3 13H6L3 6z",
+  lock: "M6 10h12v11H6zM8 10V6a4 4 0 0 1 8 0v4m-4 4v3",
+  check: "m4 12 5 5L20 6",
+  users:
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.8M13 3.1a4 4 0 0 1 0 7.8M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+  download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+  shuffle: "m3 4 18 16m-5 0h5v-5M3 20 21 4m-5 0h5v5",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12m13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  play: "m8 4 13 8-13 8V4z",
+};
+export function icon(name, size = 18) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.info}"/></svg>`;
+}
+export function roleCard(
+  role,
+  {
+    selected = false,
+    disabled = false,
+    mini = false,
+    button = false,
+    stamp = "",
+    label = "",
+  } = {},
+) {
+  const r = ROLES[role],
+    tag = button ? "button" : "div";
+  return `<${tag} class="role-card ${mini ? "mini" : ""} ${selected ? "selected" : ""} ${disabled ? "disabled" : ""}" style="--role:${r.color}" ${button ? `type="button" data-action="select-role" data-role="${role}" aria-pressed="${selected}" ${disabled ? "disabled" : ""} aria-label="${r.name}：${r.short}"` : ""} title="${esc(r.description)}"><div class="card-picture"><img src="./assets/characters/${role}.svg" alt="${r.name}原创占位插画" draggable="false"><span class="role-mark">${r.symbol}</span></div><div class="card-caption"><span>${r.name}</span><small>${mini ? label : r.en}</small></div>${selected ? `<span class="selected-tick">${icon("check", 12)}</span>` : ""}${stamp ? `<span class="card-stamp">${esc(stamp)}</span>` : ""}</${tag}>`;
+}
+export function cashStack() {
+  return `<div class="cash-stack" aria-hidden="true"><img src="./assets/banknote.svg" alt=""><img src="./assets/banknote.svg" alt=""><img src="./assets/banknote.svg" alt=""></div>`;
+}
+export function lootCard(loot) {
+  return `<div class="loot-card"><span class="loot-number">${loot.amount}<small>MILLION<br>DOLLARS</small></span><img src="./assets/loot.svg" alt="超市赃物牌占位插画"><div class="loot-name">${esc(loot.name)}<small>THE SUPERMARKET JOB</small></div><div class="loot-bonuses">${Object.entries(
+    loot.bonuses,
+  )
+    .map(
+      ([role, n]) =>
+        `<span style="--role:${ROLES[role].color}">${ROLES[role].symbol}<b>+${cash(n)}</b></span>`,
+    )
+    .join("")}</div></div>`;
+}
+export function emptyCard() {
+  return '<div class="empty-card"><span>?</span></div>';
+}

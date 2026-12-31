@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#10241f" />
+    <title>百万美金 · 自动演示与局域网对战</title>
+    <link rel="icon" href="./assets/card-back.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <link rel="stylesheet" href="./src/online.css" />
+  </head>
+  <body>
+    <div id="online-app">
+      <div class="loading">正在准备演示与联机牌桌……</div>
+    </div>
+    <dialog id="online-modal" aria-label="牌桌面板"></dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./src/online.js"></script>
+  </body>
+</html>

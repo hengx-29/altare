@@ -1,8 +1,9 @@
 import { createReadStream } from 'node:fs';
-import { realpath, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { pathToFileURL } from 'node:url';
 
 const publicRoot = await realpath(resolve(import.meta.dirname, 'public'));
 // 后台按游戏目录独立启动；单独运行 server.mjs 时仍提供整个 public 目录。
@@ -105,8 +106,18 @@ server.on('error', (error) => {
   process.exitCode = 1;
 });
 
-server.listen(port, host, () => {
-  const address = server.address();
-  const displayHost = host === '0.0.0.0' ? 'localhost' : host.includes(':') ? `[${host}]` : host;
-  console.log(`服务已启动: http://${displayHost}:${address.port}`);
-});
+// 需要房间等服务端功能的项目显式声明自己的入口，沿用后台的独立进程与端口管理。
+let projectPackage;
+if (process.argv[2] === '--game') {
+  try { projectPackage = JSON.parse(await readFile(resolve(publicDir, 'package.json'), 'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
+if (projectPackage?.altare?.server === 'server.mjs') {
+  await import(pathToFileURL(resolve(publicDir, 'server.mjs')).href);
+} else {
+  server.listen(port, host, () => {
+    const address = server.address();
+    const displayHost = host === '0.0.0.0' ? 'localhost' : host.includes(':') ? `[${host}]` : host;
+    console.log(`服务已启动: http://${displayHost}:${address.port}`);
+  });
+}

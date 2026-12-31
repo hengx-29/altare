@@ -1,0 +1,32 @@
+[
+  {
+    "name": "美国超市局",
+    "amount": 15,
+    "bonuses": { "thief": 3, "brute": 3 },
+    "source": "视频01:18及05:06；练习重复牌1"
+  },
+  {
+    "name": "美国超市局",
+    "amount": 15,
+    "bonuses": { "thief": 3, "brute": 3 },
+    "source": "同一张已确认牌；练习重复牌2"
+  },
+  {
+    "name": "美国超市局",
+    "amount": 15,
+    "bonuses": { "thief": 3, "brute": 3 },
+    "source": "同一张已确认牌；练习重复牌3"
+  },
+  {
+    "name": "美国超市局",
+    "amount": 15,
+    "bonuses": { "thief": 3, "brute": 3 },
+    "source": "同一张已确认牌；练习重复牌4"
+  },
+  {
+    "name": "美国超市局",
+    "amount": 15,
+    "bonuses": { "thief": 3, "brute": 3 },
+    "source": "同一张已确认牌；练习重复牌5"
+  }
+]
