@@ -42,9 +42,11 @@ async function setup(t, options = {}) {
       await copyFile(join(rootDir, 'public', folder, 'index.html'), join(publicDir, folder, 'index.html'));
     }
   }
-  app = await createApplication({
+  const appOptions = {
     rootDir: appRoot, dataDir, sitePort: await freePort(), jimaoPort: await freePort(), now: () => clock, publicOrigin: options.publicOrigin,
-  });
+    twoFactorSecret: options.twoFactorSecret,
+  };
+  app = await createApplication(appOptions);
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
   const url = `http://127.0.0.1:${app.server.address().port}`;
@@ -59,7 +61,18 @@ async function setup(t, options = {}) {
     assert.equal(login.status, 200);
     token = (await login.json()).token;
   }
-  return { ...app, url, call, dataDir, publicDir, advance(ms) { clock += ms; } };
+  return { ...app, url, call, dataDir, publicDir, advance(ms) { clock += ms; },
+    async restart(clearData = false) {
+      const port = app.server.address().port;
+      await app.close();
+      if (clearData) {
+        for (const file of ['admin-totp.json', 'projects.json']) await rm(join(dataDir, file));
+      }
+      app = await createApplication(appOptions);
+      app.server.listen(port, '127.0.0.1');
+      await once(app.server, 'listening');
+    },
+  };
 }
 
 test('控制台扫描 public 一级目录，新项目启动前和停止后均不能访问', async (t) => {
@@ -282,7 +295,7 @@ test('控制台 Cookie 固定有效 72 小时，刷新不会续期，过期后�
   assert.equal(login.status, 200);
   assert.deepEqual(await login.json(), { ok: true });
   const cookie = login.headers.get('set-cookie');
-  assert.match(cookie, /^altare_session=[\w-]{43};/);
+  assert.match(cookie, /^altare_session=v1\.[0-9]+\.[\w-]{43}\.[\w-]{43};/);
   for (const flag of ['HttpOnly', 'SameSite=Strict', 'Path=/admin', 'Max-Age=259200']) {
     assert.ok(cookie.split('; ').includes(flag), flag);
   }
@@ -314,6 +327,36 @@ test('HTTPS 控制台使用 Secure Cookie，退出后即使重新带上旧 Cooki
   const logout = await call('/logout', 'POST', {}, headers);
   assert.equal(logout.status, 200);
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal((await call('/projects', 'GET', undefined, headers)).status, 401);
+});
+
+for (const origin of [undefined, 'https://console.example.org']) {
+  test((origin ? '线上 HTTPS' : '本地 HTTP') + '：部署清空数据后直接进入后台，原 72 小时到期仍需验证', async (t) => {
+    const { call, url, advance, restart } = await setup(t, {
+      anonymous: true, publicOrigin: origin, twoFactorSecret: testKey,
+    });
+    const source = origin ? { Origin: origin } : {};
+    const login = await call('/login', 'POST', { code: '287082', session: 'cookie' }, source);
+    assert.equal(login.status, 200);
+    const headers = { ...source, Cookie: login.headers.get('set-cookie').split(';')[0] };
+    advance(3600000);
+    await restart(true);
+    assert.equal((await call('/projects', 'GET', undefined, headers)).status, 200);
+    const page = await fetch(url + '/admin', { headers });
+    assert.match(await page.text(), /<section id="login"[^>]* hidden/);
+    assert.equal(page.headers.get('set-cookie'), null);
+    advance(255600000);
+    assert.equal((await call('/projects', 'GET', undefined, headers)).status, 401);
+    assert.doesNotMatch(await (await fetch(url + '/admin', { headers })).text(), /<section id="login"[^>]* hidden/);
+  });
+}
+
+test('退出后重启后台也不接受原浏览器 Cookie', async (t) => {
+  const { call, restart } = await setup(t, { anonymous: true });
+  const login = await call('/login', 'POST', { code: '287082', session: 'cookie' });
+  const headers = { Cookie: login.headers.get('set-cookie').split(';')[0] };
+  assert.equal((await call('/logout', 'POST', {}, headers)).status, 200);
+  await restart();
   assert.equal((await call('/projects', 'GET', undefined, headers)).status, 401);
 });
 

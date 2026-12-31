@@ -18,6 +18,7 @@ try {
   app = await createApplication({
     rootDir, dataDir, managerPort: Number(port),
     publicOrigin: process.env.MANAGER_PUBLIC_ORIGIN,
+    twoFactorSecret: process.env.MANAGER_2FA_SECRET,
   });
   app.server.listen(Number(port), host);
   await once(app.server, 'listening');

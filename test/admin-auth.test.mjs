@@ -55,6 +55,84 @@ test('密钥文件损坏时停止初始化，不泄露原文件内容，不重�
   assert.equal(await readFile(file, 'utf8'), broken);
 });
 
+test('控制台登录立即持久保存，重启后沿用原来的 72 小时到期时间', async (t) => {
+  const { dataDir, file } = await fixture(t);
+  await writeFile(file, JSON.stringify({ secret: testSecret, lastStep: -1 }));
+  let time = 59000;
+  const first = await openAdminAuth(dataDir, () => time);
+  const token = await first.login('287082', true);
+  // 不调用 close，模拟进程在响应登录成功后退出。
+  const second = await openAdminAuth(dataDir, () => time);
+  assert.equal(second.requireSession(undefined, token), token);
+  const saved = await readFile(file, 'utf8');
+  assert.ok(!saved.includes(token), '数据文件不保存可直接使用的会话令牌');
+  await first.close();
+  await second.close();
+  time += 259200000 - 1;
+  const third = await openAdminAuth(dataDir, () => time);
+  assert.equal(third.isSessionValid(token), true);
+  time++;
+  assert.throws(() => third.requireSession(undefined, token), { status: 401 });
+  await third.close();
+  const expired = await openAdminAuth(dataDir, () => time);
+  assert.equal(expired.isSessionValid(token), false);
+  await expired.close();
+});
+
+test('多个浏览器各自保留会话，退出的会话在重启后也不能恢复', async (t) => {
+  const { dataDir, file } = await fixture(t);
+  await writeFile(file, JSON.stringify({ secret: testSecret, lastStep: -1 }));
+  let time = 1111111109000;
+  const auth = await openAdminAuth(dataDir, () => time);
+  const first = await auth.login('081804', true);
+  time = 1111111111000;
+  const second = await auth.login('050471', true);
+  await auth.logout(first);
+  await auth.close();
+  const again = await openAdminAuth(dataDir, () => time);
+  assert.equal(again.isSessionValid(first), false);
+  assert.equal(again.isSessionValid(second), true);
+  await again.close();
+});
+
+test('Bearer API 会话仍为 8 小时且不跨重启保存', async (t) => {
+  const { dataDir, file } = await fixture(t);
+  await writeFile(file, JSON.stringify({ secret: testSecret, lastStep: -1 }));
+  let time = 59000;
+  const auth = await openAdminAuth(dataDir, () => time);
+  const token = await auth.login('287082');
+  time += 28800000 - 1;
+  assert.equal(auth.isSessionValid(token), true);
+  const again = await openAdminAuth(dataDir, () => time);
+  assert.equal(again.isSessionValid(token), false);
+  time++;
+  assert.equal(auth.isSessionValid(token), false);
+  await auth.close();
+  await again.close();
+});
+
+test('固定 2FA 环境密钥后，重新部署清空数据也可继续使用未满 72 小时的浏览器会话', async (t) => {
+  const first = await fixture(t);
+  const deployed = await fixture(t);
+  let time = 59000;
+  const auth = await openAdminAuth(first.dataDir, () => time, testSecret);
+  assert.equal(auth.secret, testSecret);
+  const token = await auth.login('287082', true);
+  await auth.close();
+  time += 3600000;
+  const again = await openAdminAuth(deployed.dataDir, () => time, testSecret);
+  assert.equal(again.secret, testSecret);
+  assert.equal(again.isSessionValid(token), true);
+  assert.equal(again.isSessionValid(token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A')), false);
+  const different = await fixture(t);
+  const other = await openAdminAuth(different.dataDir, () => time);
+  assert.equal(other.isSessionValid(token), false);
+  time = 59000 + 259200000;
+  assert.equal(again.isSessionValid(token), false);
+  await again.close();
+  await other.close();
+});
+
 test('公开站点目录及其子目录不能用作后台数据目录', async (t) => {
   const { dataDir: rootDir } = await fixture(t);
   for (const dataDir of [join(rootDir, 'public'), join(rootDir, 'public', 'data')]) {
