@@ -29,6 +29,9 @@ import {
   lootCard,
   emptyCard,
 } from "./ui.js";
+import { createTableAudio, installAudioControls } from "./audio.js";
+
+const sound = createTableAudio();
 
 const $ = (s) => document.querySelector(s),
   STORE = "million-dollar-table-v1",
@@ -178,7 +181,9 @@ function apply(action, { pump = true } = {}) {
   if (ui.busy) return;
   try {
     const before = game.players.map((p) => p.money);
+    const previous = game;
     game = dispatch(game, action);
+    void sound.transition(previous, game);
     ui.selected = [];
     ui.claim = null;
     ui.target = null;
@@ -213,6 +218,7 @@ async function pumpBots() {
     ui.busy = true;
     render();
     await new Promise((resolve) => setTimeout(resolve, 200));
+    await sound.idle();
     if (run !== epoch) {
       ui.busy = false;
       return;
@@ -253,7 +259,9 @@ async function pumpBots() {
             : choosesYes(view, ownTokens(actor)),
       };
     try {
+      const previous = game;
       game = dispatch(game, action);
+      void sound.transition(previous, game);
     } catch (e) {
       toast(e.message);
       break;
@@ -281,7 +289,7 @@ function seatPositions(n) {
     ...xs(top).map((x) => [x, 16]),
     ...xs(bottom)
       .reverse()
-      .map((x) => [x, 83]),
+      .map((x) => [x, 79]),
   ];
 }
 function renderSeats(pub) {
@@ -493,9 +501,8 @@ function renderSidebar() {
     .join("")}</div></section></aside>`;
 }
 function render() {
-  const pub = getPublicView(game),
-    index = phaseIndex();
-  app.innerHTML = `<header class="site-header"><div class="brand"><div class="brand-emblem">♠</div><div><div class="brand-name">百万美金</div><span class="brand-en">MILLIONS OF DOLLARS</span></div></div><nav class="top-nav" aria-label="主要导航"><a class="nav-btn" href="./play.html?mode=demo">自动演示</a><a class="nav-btn" href="./play.html">联机对战</a><button class="nav-btn active" data-action="table">牌桌</button><button class="nav-btn" data-action="rules">${icon("book", 15)}<span>规则手册</span></button><button class="nav-btn" data-action="history">${icon("clock", 15)}<span>对局记录</span></button></nav><div class="header-right"><span class="local-status"><span class="dot"></span>本地牌桌 · 自动保存</span><button class="outline-btn" data-action="new">${icon("plus", 14)} 新对局</button></div></header><main class="app-shell"><section class="intro"><div><div class="eyebrow">THE MILLION DOLLAR JOB</div><h1>各怀鬼胎，合作发财。</h1><p class="intro-caption">一次秘密派遣，一场真假谈判。一票大的，等你入局。</p></div><div class="session-info"><div class="session-tag">${icon("users", 12)} ${game.players.length}人 · ${config.mode === "hotseat" ? "同屏轮流" : config.tutorial && game.round === 1 ? "视频示例" : "电脑陪练"}</div><div>首领 <b>${esc(game.players[game.leader].name)}</b> · 目标 <b>5000万</b></div></div></section><div class="game-layout"><section class="table-column" aria-label="互动牌桌"><div class="phase-bar"><div class="phases" aria-label="回合流程">${PHASES.map((p, i) => `<div class="phase-item ${i === index ? "active" : i < index ? "done" : ""}" ${i === index ? 'aria-current="step"' : ""}><span class="step-number">${i < index ? "✓" : i + 1}</span>${p.name}</div>`).join("")}</div><div class="round-counter"><span>第</span><strong>${String(game.round).padStart(2, "0")}</strong><small>/ 05 票</small></div></div>${renderBoard(pub)}${renderActions()}</section>${renderSidebar()}</div><footer class="page-footer"><span>${icon("lock", 11)} 进度仅保存在此浏览器 · 单机练习 · 可前往联机大厅邀请朋友</span><span><button data-action="pending">视频未展示的规则均标为待确认</button> · <button data-action="rules">参考视频与规则出处 ${icon("arrow", 10)}</button></span></footer></main>`;
+  const pub = getPublicView(game), index = phaseIndex();
+  app.innerHTML = `<header class="site-header"><a class="brand brand-link" href="./play.html"><div class="brand-emblem">♠</div><div><div class="brand-name">百万美金</div><span class="brand-en">MILLIONS OF DOLLARS</span></div></a><nav class="top-nav" aria-label="主要导航"><a class="nav-btn" href="./play.html?mode=demo">自动演示</a><a class="nav-btn" href="./play.html">联机大厅</a><button class="nav-btn" data-action="rules">规则</button><button class="nav-btn" data-audio="open">声音</button><button class="nav-btn" data-action="new">新对局</button></nav><span class="local-status"><span class="dot"></span>本地自动保存</span></header><main class="play-screen"><div class="session-bar"><div><span class="eyebrow">YOUR PRIVATE TABLE</span><h1>${config.mode === "hotseat" ? "同屏轮流，藏好底牌" : "今晚，干票大的"}</h1></div><span class="session-tag">${game.players.length}人 · 首领 ${esc(game.players[game.leader].name)}</span><div class="session-tools"><button class="text-btn" data-action="history">记录</button><button class="text-btn" data-action="briefing">档案</button></div></div><div class="stage-layout"><section class="table-column" aria-label="公开牌桌"><div class="phase-bar"><div class="phases" aria-label="回合流程">${PHASES.map((p,i) => `<div class="phase-item ${i === index ? "active" : i < index ? "done" : ""}" ${i === index ? 'aria-current="step"' : ""}><span class="step-number">${i < index ? "✓" : i + 1}</span>${p.name}</div>`).join("")}</div><div class="round-counter"><strong>${String(game.round).padStart(2,"0")}</strong><small>/ 05</small></div></div>${renderBoard(pub)}<div class="table-caption"><span>${viewer() >= 0 ? esc(game.players[viewer()].name) + " <b>" + cash(game.players[viewer()].money) + "万</b>" : "私密交接中"}</span><span>${game.slotsPerPlayer === 2 ? "每人双角色" : "每人单角色"} · 5000万即胜</span></div></section><aside class="action-column" aria-label="当前操作"><div class="action-column-heading"><span>YOUR NEXT MOVE</span><b>当前行动</b></div>${renderActions()}</aside></div><div class="live-strip"><span class="live-dot"></span><p>${esc(game.log.at(-1)?.text || "选好角色后，秘密派遣")}</p><button class="text-btn" data-action="history">记录</button><button class="text-btn" data-action="rules">规则</button></div></main>`;
   ensurePrivacy();
 }
 function modalShell(title, body, footer = "") {
@@ -571,6 +578,8 @@ function openNew() {
 }
 function replaceGame(next, nextConfig) {
   epoch++;
+  sound.cancel();
+  void sound.play({ sound: "deal", text: "新牌桌已铺好，请秘密选择角色" });
   ui.busy = false;
   try {
     localStorage.setItem(BACKUP, JSON.stringify({ game, config }));
@@ -737,6 +746,7 @@ document.addEventListener("click", (event) => {
     }
     return;
   }
+  if (action === "briefing") return modalShell("本轮档案", `<div class="modal-body">${renderSidebar()}</div>`);
   if (action === "switch") return openSwitch();
   if (action === "switch-to") {
     const id = Number(el.dataset.player);
@@ -756,6 +766,7 @@ document.addEventListener("click", (event) => {
     else if (game.slotsPerPlayer === 1) ui.selected = [r];
     else if (ui.selected.length < game.slotsPerPlayer) ui.selected.push(r);
     else return toast("三人局最多派遣两个不同角色。");
+    void sound.play({ sound: "deal", text: "秘密选牌已更新" }, { replace: true });
     render();
     return;
   }
@@ -763,6 +774,7 @@ document.addEventListener("click", (event) => {
     return apply({ type: "COMMIT", player: viewer(), roles: [...ui.selected] });
   if (action === "choose-claim") {
     ui.claim = el.dataset.role;
+    void sound.play({ sound: "tap", text: "已选择宣称，请确认发言" }, { replace: true });
     render();
     return;
   }
@@ -914,6 +926,7 @@ document.addEventListener("submit", (event) => {
         a.choice = a.order[0];
       } else a.balance = Number(data.get("balance"));
       const next = dispatch(game, a);
+      void sound.transition(game, next);
       closeModal();
       game = next;
       save();
@@ -964,6 +977,7 @@ handoff.addEventListener("cancel", (event) => event.preventDefault());
 window.addEventListener("error", () =>
   toast("页面遇到异常，当前已保存的进度可在刷新后恢复。"),
 );
+installAudioControls(sound, (title, body) => modalShell(title, '<div class="modal-body">' + body + '</div>'));
 render();
 if (recovered)
   toast(

@@ -8,13 +8,15 @@
     <link rel="icon" href="./assets/card-back.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/styles.css" />
     <link rel="stylesheet" href="./src/online.css" />
+    <link rel="stylesheet" href="./src/experience.css" />
   </head>
-  <body>
+  <body class="tabletop-app">
     <div id="online-app">
       <div class="loading">正在准备演示与联机牌桌……</div>
     </div>
     <dialog id="online-modal" aria-label="牌桌面板"></dialog>
     <div id="toast" role="status" aria-live="polite"></div>
+    <div id="audio-caption" class="audio-caption" role="status" aria-live="polite">点击牌桌启用声音 · 可在“声音”中设置</div>
     <script type="module" src="./src/online.js"></script>
   </body>
 </html>

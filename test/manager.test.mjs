@@ -53,7 +53,7 @@ test('多项目管理器', { timeout: 60000 }, async (t) => {
     context.after(async () => {
       await manager.close();
       assert.ok(resolve(rootDir).startsWith(resolve(tmpdir()) + sep));
-      await rm(rootDir, { recursive: true, force: true });
+      await rm(rootDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     });
     return {
       rootDir, dataDir,
@@ -147,7 +147,7 @@ test('多项目管理器', { timeout: 60000 }, async (t) => {
 
   await t.test('重新启动后台时一定执行默认项目，同时仅启动勾选的其他项目', async (context) => {
     const ctx = await setup(context);
-    const old = await ctx.add('原默认项目');
+    const old = await ctx.add('原默认项目', { autoStart: false });
     const main = await ctx.add('首页', { isDefault: true });
     await ctx.add('同时启动', { autoStart: true });
     await ctx.reopen();

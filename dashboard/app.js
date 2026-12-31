@@ -228,7 +228,7 @@ const form = $('config');
 const fields = form.elements;
 async function edit(id) {
   try {
-    const p = id ? (await api(`/projects/${id}`)).project : { command: 'npm start', startupTimeoutMs: 15000, isDefault: !projects.length };
+    const p = id ? (await api(`/projects/${id}`)).project : { command: 'npm start', startupTimeoutMs: 15000, isDefault: !projects.length, autoStart: true };
     editing = id ? p : null;
     $('form-title').textContent = id ? '编辑项目' : '新增项目';
     $('form-error').textContent = '';

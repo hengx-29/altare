@@ -3,6 +3,9 @@ import { playerView } from "./player-view.js";
 import { ROLES, UNCERTAINTIES, ROLE_ORDER } from "./data.js";
 import { esc, cash, icon } from "./ui.js";
 import { header, homeView, lobbyView, tableView } from "./online-view.js";
+import { createTableAudio, installAudioControls } from "./audio.js";
+
+const sound = createTableAudio();
 
 const $ = (s) => document.querySelector(s),
   app = $("#online-app"),
@@ -15,6 +18,7 @@ let mode = "home",
   credential = null,
   demo = null,
   demoTimer = null,
+  demoGeneration = 0,
   streamController = null,
   streamGeneration = 0,
   pulseTimer = null;
@@ -44,7 +48,7 @@ function saveSeat() {
     toast("当前浏览器不能保存席位，刷新前请保持页面打开。");
   }
 }
-function receive(next) {
+function receive(next, { silent = false } = {}) {
   if (
     snapshot &&
     next.code === snapshot.code &&
@@ -65,6 +69,8 @@ function receive(next) {
     next.game?.players[next.self].committed
   )
     ui.selected = [];
+  if (silent) sound.cancel();
+  else void sound.transition(snapshot, next);
   snapshot = next;
   ui.error = null;
   render();
@@ -111,17 +117,22 @@ function render() {
   if (chat) chat.value = ui.chat;
 }
 function stopDemo() {
+  demoGeneration++;
+  sound.cancel();
   clearTimeout(demoTimer);
   demoTimer = null;
   ui.playing = false;
 }
 function scheduleDemo() {
+  const generation = ++demoGeneration;
   clearTimeout(demoTimer);
   if (!ui.playing || mode !== "demo" || demo.game.phase === "gameover") {
     if (demo?.game.phase === "gameover") ui.playing = false;
     return;
   }
-  demoTimer = setTimeout(() => {
+  demoTimer = setTimeout(async () => {
+    if (ui.speed >= 850) await sound.idle();
+    if (generation !== demoGeneration || !ui.playing || mode !== "demo") return;
     advanceDemo();
     scheduleDemo();
   }, ui.speed);
@@ -129,8 +140,10 @@ function scheduleDemo() {
 function advanceDemo() {
   if (!demo || demo.game.phase === "gameover") return;
   const before = demo.game.players.map((p) => p.money);
+  const previous = demo.game;
   try {
     demo = stepDemo(demo);
+    void sound.transition(playerView(previous, ui.perspective), playerView(demo.game, ui.perspective), { replace: ui.speed < 850 });
     ui.delta = {};
     demo.game.players.forEach((p, i) => {
       if (p.money !== before[i]) ui.delta[i] = p.money - before[i];
@@ -161,6 +174,7 @@ function startDemo(count) {
   ui.error = null;
   closeModal();
   render();
+  void sound.play({ sound: "deal", text: "自动演示开始，藏好底牌，准备行动。" }, { replace: true });
   scheduleDemo();
 }
 function disconnect() {
@@ -186,6 +200,7 @@ async function pulse(generation) {
         await api(`/api/rooms/${credential.code}/state`, {
           session: credential.session,
         }),
+        { silent: reconnected },
       );
   } catch {
     if (generation !== streamGeneration) return;
@@ -272,6 +287,7 @@ async function watch() {
       const reader = response.body.getReader(),
         decoder = new TextDecoder();
       let buffer = "";
+      let initialSnapshot = true;
       while (generation === streamGeneration) {
         const part = await reader.read();
         if (part.done) throw new Error("连接中断，正在恢复原座位");
@@ -282,7 +298,8 @@ async function watch() {
           buffer = buffer.slice(boundary + 2);
           const line = block.split("\n").find((l) => l.startsWith("data:"));
           if (line) {
-            receive(JSON.parse(line.slice(5)));
+            receive(JSON.parse(line.slice(5)), { silent: initialSnapshot });
+            initialSnapshot = false;
             ui.connected = true;
           }
         }
@@ -483,6 +500,7 @@ document.addEventListener("click", async (e) => {
     else if (snapshot.game.slotsPerPlayer === 1) ui.selected = [r];
     else if (ui.selected.length < 2) ui.selected.push(r);
     else return toast("三人局每人选两种不同角色。");
+    void sound.play({ sound: "deal", text: "秘密选牌已更新" }, { replace: true });
     render();
     return;
   }
@@ -495,6 +513,7 @@ document.addEventListener("click", async (e) => {
   if (action === "start-demo") return startDemo();
   if (action === "toggle-demo") {
     ui.playing = !ui.playing;
+    if (!ui.playing) sound.cancel();
     render();
     scheduleDemo();
     return;
@@ -642,10 +661,12 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.id === "demo-speed") {
     ui.speed = Number(e.target.value);
+    sound.cancel();
     scheduleDemo();
   }
   if (e.target.id === "demo-perspective") {
     ui.perspective = Number(e.target.value);
+    void sound.play({ sound: "tap", text: "已切换观看视角" }, { replace: true });
     render();
   }
 });
@@ -663,6 +684,7 @@ try {
     if (/^\d{6}$/.test(v.code) && typeof v.session === "string") credential = v;
   }
 } catch {}
+installAudioControls(sound, openModal);
 render();
 api("/api/info")
   .then((data) => {

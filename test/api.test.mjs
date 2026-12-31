@@ -75,7 +75,7 @@ async function setup(t, options = {}) {
   };
 }
 
-test('控制台扫描 public 一级目录，新项目启动前和停止后均不能访问', async (t) => {
+test('控制台扫描 public 一级目录，新增自动启动且手动停止后不能访问', async (t) => {
   const { manager, url, call, publicDir: dir } = await setup(t, { fixture: async (root) => {
     await writeFile(join(root, 'index.html'), '不单独计数');
     await mkdir(join(root, 'assets', 'nested'), { recursive: true });
@@ -98,14 +98,15 @@ test('控制台扫描 public 一级目录，新项目启动前和停止后均不
   const project = projects[1];
   assert.equal(project.name, '新项目 & 示例');
   assert.equal(project.publicRoute, route);
-  assert.equal(project.status, 'stopped');
+  assert.equal(project.status, 'running');
   assert.notEqual(project.port, projects[0].port);
-  assert.equal((await fetch(url + route)).status, 503);
+  assert.equal((await fetch(url + route)).status, 200);
   const path = `/projects/${project.id}`;
   assert.equal((await call(path + '/start', 'POST', {})).status, 200);
   assert.equal(await (await fetch(url + route)).text(), html);
   assert.equal(await (await fetch(url + route + 'asset.txt?v=1')).text(), 'hello');
   assert.equal((await call(path + '/stop', 'POST', {})).status, 200);
+  assert.equal((await list())[1].status, 'stopped');
   for (const prefix of [route, `/p/${project.id}/`]) assert.equal((await fetch(url + prefix)).status, 503);
   assert.equal((await call(path + '/start', 'POST', {})).status, 200);
   await rm(join(dir, folder, 'index.html'));
@@ -115,7 +116,7 @@ test('控制台扫描 public 一级目录，新项目启动前和停止后均不
   await writeFile(join(dir, folder, 'index.html'), '<title>更新后的标题</title>');
   const restored = (await list())[1];
   assert.equal(restored.name, '更新后的标题');
-  assert.equal(restored.status, 'stopped');
+  assert.equal(restored.status, 'running');
   assert.equal(restored.port, project.port);
 });
 
@@ -132,11 +133,11 @@ test('两款游戏独立启停，固定路由不随默认首页切换，管理�
     assert.ok(Buffer.from(await response.arrayBuffer()).equals(expected), path);
   }
   await checkPage('/?from=test', home);
-  assert.equal((await start).succeeded, 1);
+  assert.equal((await start).succeeded, 2);
   await checkPage('/Hurricane-Sonic-3D/', home);
   await checkPage('/p/Hurricane-Sonic-3D/', home);
-  assert.equal((await fetch(url + '/jimao/')).status, 503);
-  assert.equal((await fetch(url + '/p/jimao/')).status, 503);
+  await checkPage('/jimao/', cats);
+  await checkPage('/p/jimao/', cats);
   assert.equal((await fetch(url + '/p/unknown/')).status, 404);
   assert.equal((await fetch(url + '/admin/data/projects.json')).status, 404);
   const admin = await fetch(url + '/admin');
@@ -148,7 +149,7 @@ test('两款游戏独立启停，固定路由不随默认首页切换，管理�
   const { projects } = await (await call('/projects')).json();
   assert.deepEqual(projects.map(p => [p.id, p.name, p.isDefault, p.status]), [
     ['Hurricane-Sonic-3D', '飓风音速 · HURRICANE SONIC', true, 'running'],
-    ['jimao', '几猫3A大作', false, 'stopped'],
+    ['jimao', '几猫3A大作', false, 'running'],
   ]);
   assert.notEqual(projects[0].port, projects[1].port);
   assert.equal((await call('/projects/jimao/start', 'POST', {})).status, 200);

@@ -1,0 +1,309 @@
+/* 共用视口布局：公开牌桌、当前行动、按需打开的辅助面板。 */
+.tabletop-app { min-width: 320px; height: 100vh; height: 100dvh; overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.tabletop-app :is(#app, #online-app) { min-height: 0; min-width: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.tabletop-app .site-header { flex: 0 0 auto; min-height: 58px; height: auto; padding: 8px 24px; gap: 18px; display: flex; flex-wrap: nowrap; justify-content: space-between; border-bottom: 1px solid #cabb8130; }
+.tabletop-app .brand { flex: 0 0 auto; gap: 10px; }
+.tabletop-app .brand-emblem { width: 34px; height: 38px; font-size: 29px; }
+.tabletop-app .brand-name { font-size: 18px; letter-spacing: 3px; }
+.tabletop-app .brand-en { font-size: 7px; letter-spacing: 1.7px; margin-top: 3px; }
+.tabletop-app .top-nav { margin: 0; padding: 0; display: flex; gap: 4px; overflow-x: auto; white-space: nowrap; min-width: 0; scrollbar-width: none; }
+.tabletop-app .nav-btn { padding: 9px 11px; font-size: 12px; min-height: 38px; flex-shrink: 0; }
+.tabletop-app .top-nav .nav-btn { display: inline-flex; }
+.tabletop-app .top-nav .nav-btn span { display: inline; }
+.tabletop-app .local-status { flex-shrink: 0; font-size: 10px; }
+.tabletop-app .play-screen { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; width: 100%; max-width: 1900px; margin: 0 auto; padding: 12px 20px 0; gap: 10px; }
+.session-bar { display: flex; gap: 16px; align-items: center; flex: 0 0 auto; min-height: 46px; }
+.session-bar > div:first-child { display: flex; gap: 16px; align-items: center; min-width: 0; }
+.session-bar h1 { font-family: var(--serif); font-size: 22px; font-weight: 400; letter-spacing: 1px; white-space: nowrap; }
+.session-bar .eyebrow { color: var(--gold); font-size: 9px; letter-spacing: 2px; }
+.session-bar .session-tag { padding: 5px 10px; font-size: 11px; white-space: nowrap; }
+.session-tools { display: flex; margin-left: auto; flex-shrink: 0; }
+.tabletop-app .stage-layout { flex: 1; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 31vw, 440px); gap: 16px; }
+.stage-layout .table-column { min-height: 0; min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; }
+.stage-layout .phase-bar { padding: 0 10px; margin: 0; min-height: 36px; height: auto; border: 0; display: flex; justify-content: space-between; gap: 8px; }
+.stage-layout .phases { gap: clamp(9px, 2vw, 32px); }
+.stage-layout .phase-item { font-size: 12px; gap: 6px; padding: 5px 7px; }
+.stage-layout .phase-item:not(:last-child):after { display: none; }
+.stage-layout .step-number { height: 22px; width: 22px; font-size: 10px; }
+.stage-layout .round-counter { gap: 4px; }
+.stage-layout .round-counter strong { font-size: 22px; }
+.stage-layout .felt-table { width: 100%; height: 100%; min-height: 0; margin: 0; border-radius: 26px; background-color: #173d30; box-shadow: inset 0 0 95px #031d1799, 0 10px 24px #0003; }
+.stage-layout .felt-table:before { inset: 8px; border-radius: 20px; }
+.stage-layout .felt-table:after { inset: 14px; }
+.stage-layout .table-room, .stage-layout .table-serial { display: none; }
+.stage-layout .seat { width: clamp(76px, 9vw, 120px); min-width: 0; display: flex; flex-direction: row; gap: 6px; padding: 5px; border-radius: 7px; background: #10271de0; border: 1px solid #a9c29426; box-shadow: 0 3px 8px #001b1266; }
+.stage-layout .seat.you { border-color: #e6ca87; background: #3c4930ee; }
+.stage-layout .seat > div:nth-child(2) { min-width: 0; flex: 1; }
+.stage-layout .seat-name { font-size: 11px; gap: 3px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.stage-layout .seat-money { font-size: 17px; margin-top: 4px; }
+.stage-layout .seat-status { margin-top: 3px; font-size: 9px; white-space: nowrap; }
+.stage-layout .seat-back { width: 24px; height: 35px; }
+.stage-layout .seat-role { bottom: -21px; left: 0; transform: none; width: max-content; max-width: 130%; display: flex; flex-direction: row; gap: 2px; }
+.stage-layout .claim-pill { font-size: 9px; padding: 3px 4px; white-space: nowrap; }
+.stage-layout .claim-pill em { display: none; }
+.stage-layout .table-deck { left: 4%; top: 50%; transform: translateY(-50%); width: 16%; max-width: 100px; }
+.stage-layout .loot-card { width: 100%; max-width: 90px; height: auto; aspect-ratio: 100 / 142; }
+.stage-layout .loot-card > img { position: absolute; inset: 0; }
+.stage-layout .loot-number { font-size: clamp(18px, 2vw, 28px); }
+.stage-layout .loot-name { font-size: 10px; }
+.stage-layout .deck-caption { font-size: 9px; margin-top: 10px; letter-spacing: 0; }
+.stage-layout .table-cash { right: 3%; top: 50%; width: 17%; transform: translateY(-50%); }
+.stage-layout .cash-stack { width: 76px; height: 45px; max-width: 90%; }
+.stage-layout .cash-stack img { width: 85%; left: 3px; }
+.stage-layout .cash-stack img:first-child { left: 8px; }
+.stage-layout .pot-value { font-size: clamp(21px, 2.3vw, 32px); margin-top: 4px; }
+.stage-layout .pot-divider, .stage-layout .pot-note { display: none; }
+.stage-layout .dispatch-zone { left: 23%; right: 23%; top: 51%; transform: translateY(-50%); }
+.stage-layout .dispatch-row { gap: 4px; min-height: 0; flex-wrap: nowrap; }
+.stage-layout .dispatch-row > * { min-width: 0; flex: 1 1 0; width: 0; max-width: 70px; }
+.stage-layout .dispatch-row .role-card { padding: 2px; }
+.stage-layout .zone-caption { font-size: 8px; letter-spacing: 1.8px; margin: 0 0 10px; }
+.stage-layout .zone-note { font-size: 10px; line-height: 1.5; margin: 10px 0 0; }
+.stage-layout .table-callout { font-size: 11px; padding: 5px; margin-top: 6px; }
+.stage-layout .ability-ribbon { bottom: 8px; }
+.stage-layout .ability-dot { width: 21px; height: 21px; font-size: 10px; }
+.table-caption { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); min-height: 29px; padding: 0 9px; gap: 8px; }
+.table-caption b { color: var(--gold); margin-left: 10px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.action-column { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #7d9161 transparent; border: 1px solid #c2bd8136; border-radius: 16px; background: linear-gradient(155deg,#253a2c,#17271f); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.action-column-heading { display: flex; justify-content: space-between; align-items: center; color: var(--gold); gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #c4ba7e25; }
+.action-column-heading > span { font-size: 9px; letter-spacing: 1.6px; }
+.action-column-heading b { font-size: 12px; font-weight: 400; }
+.stage-layout .hand-panel, .stage-layout .public-panel { padding: 0; margin: 0; background: none; border: 0; border-radius: 0; }
+.stage-layout .hand-heading { margin: 0; gap: 7px; }
+.stage-layout .hand-heading h2 { font-size: 15px; line-height: 1.5; }
+.stage-layout .hand-heading p { font-size: 11px; margin-top: 6px; line-height: 1.6; }
+.stage-layout .private-label { display: none; }
+.stage-layout .hand-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); justify-items: stretch; min-height: 0; padding: 5px 0; gap: 12px 9px; margin: 12px 0 0; }
+.stage-layout .hand-card-wrap { width: auto; min-width: 0; max-width: none; margin: 0; }
+.stage-layout .hand-card-wrap .role-card { width: 100%; transform: none; }
+.stage-layout .hand-card-wrap .role-card.selected { outline-offset: 2px; background: #ffe4a8; }
+.stage-layout .hand-card-wrap .card-picture { aspect-ratio: 1.5; max-height: 105px; }
+.stage-layout .card-caption { padding: 5px 1px 2px; justify-content: center; }
+.stage-layout .hand-card-wrap .card-caption > span { font-size: 12px; letter-spacing: 0; }
+.stage-layout .card-caption > small { display: none; }
+.stage-layout .card-detail { font-size: 10px; margin-top: 5px; line-height: 1.4; }
+.stage-layout .public-panel .panel-eyebrow { font-size: 9px; margin-bottom: 8px; letter-spacing: 1px; }
+.stage-layout .public-panel h2 { font-size: 22px; line-height: 1.5; margin: 0 0 10px; }
+.stage-layout .public-panel p { font-size: 12px; line-height: 1.7; margin: 8px 0; }
+.stage-layout .public-panel .notice { margin: 10px 0; font-size: 11px; padding: 10px; }
+.stage-layout .primary-btn, .stage-layout .secondary-btn { min-height: 42px; padding: 11px 13px; font-size: 12px; justify-content: center; }
+.stage-layout .action-bar { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 0 0; margin: auto 0 0; border: 0; border-top: 1px solid #b7b37b33; background: #1d3024; position: sticky; bottom: -1px; z-index: 4; border-radius: 0; box-shadow: 0 -8px 14px #1d3024; }
+.stage-layout .action-status { gap: 8px; }
+.stage-layout .action-number { display: none; }
+.stage-layout .action-title { font-size: 13px; line-height: 1.5; }
+.stage-layout .action-description { font-size: 10px; line-height: 1.5; margin-top: 4px; }
+.stage-layout .action-bar > .primary-btn { width: 100%; }
+.stage-layout .claim-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+.stage-layout .choice { min-width: 0; padding: 10px 8px; min-height: 42px; font-size: 12px; }
+.stage-layout .choice .coin { width: 23px; height: 23px; }
+.stage-layout .negotiation-tools { gap: 6px; margin-top: 12px; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.stage-layout .tool-btn { padding: 9px 5px; font-size: 11px; min-height: 42px; gap: 5px; }
+.stage-layout .tool-btn small { display: none; }
+.stage-layout .chat-form { flex-direction: column; gap: 6px; }
+.stage-layout .chat-form input { min-width: 0; width: 100%; }
+.stage-layout .offer-row { flex-direction: column; gap: 8px; padding: 9px 0; }
+.stage-layout .vote-grid { gap: 6px; margin-top: 10px; }
+.stage-layout .vote-chip { font-size: 11px; padding: 7px; }
+.stage-layout .result-table { font-size: 12px; margin-top: 12px; }
+.stage-layout .result-table :is(td,th) { padding: 8px 5px; }
+.stage-layout .summary-stats { margin: 12px 0; gap: 5px; }
+.stage-layout .stat-box { padding: 10px 5px; }
+.stage-layout .stat-box b { font-size: 23px; }
+.stage-layout .stat-box span { font-size: 10px; }
+.stage-layout .ability-track { flex-wrap: wrap; margin: 10px 0; }
+.stage-layout .ability-track span { padding: 6px; font-size: 10px; }
+.live-strip { display: flex; gap: 9px; align-items: center; min-height: 30px; padding: 0 4px 4px; color: var(--muted); flex: 0 0 auto; }
+.live-strip p { flex: 1; min-width: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-dot { width: 5px; height: 5px; border-radius: 50%; background: #c5b779; box-shadow: 0 0 8px #d2b779; flex-shrink: 0; }
+.tabletop-app .text-btn { font-size: 11px; padding: 5px 8px; min-height: 30px; }
+.audio-caption { font-size: 10px; color: #aebeac; padding: 5px 16px calc(5px + env(safe-area-inset-bottom)); min-height: 24px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; border-top: 1px solid #a2a97b22; background: #101d17; }
+.sound-settings { display: grid; gap: 20px; padding: 20px 0; }
+.sound-settings p { color: var(--muted); font-size: 12px; line-height: 1.8; }
+.sound-settings label { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.sound-settings input { accent-color: #d7bc82; }
+.sound-settings input[type=range] { flex: 1; }
+.tabletop-app dialog { max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
+.tabletop-app .connection-banner { padding: 6px 12px; margin: 0; font-size: 11px; flex-shrink: 0; }
+.tabletop-app .demo-controls { min-height: 38px; margin: 0; padding: 4px 10px; gap: 12px; flex: 0 0 auto; flex-wrap: nowrap; }
+.tabletop-app .demo-controls .secondary-btn { min-height: 29px; padding: 4px 12px; }
+.tabletop-app .demo-controls select { padding: 4px; max-width: 110px; }
+.tabletop-app .demo-controls label { gap: 5px; white-space: nowrap; }
+.tabletop-app .demo-controls .button-row { width: auto; flex-shrink: 0; }
+.tabletop-app .modal-body .sidebar { display: block; width: 100%; }
+.tabletop-app .modal-body .sidebar .side-section { display: block; border-right: 0; }
+
+/* 大厅在桌面保持紧凑；表单和小窗口可在大厅内部滚动。 */
+.tabletop-app .online-shell { flex: 1; overflow: auto; min-height: 0; padding: 20px 28px; width: 100%; max-width: 1450px; }
+.tabletop-app .online-shell .intro { margin: 0; padding: 0; align-items: center; }
+.tabletop-app .online-shell h1 { font-size: 30px; }
+.tabletop-app .intro-caption { margin-top: 8px; }
+.tabletop-app .entry-layout { margin-top: 20px; gap: 18px; }
+.tabletop-app .demo-entry { padding: 24px; }
+.tabletop-app .demo-entry h2 { font-size: 28px; line-height: 1.4; margin-top: 12px; }
+.tabletop-app .demo-entry > p { margin-top: 10px; line-height: 1.7; }
+.tabletop-app .entry-cards { min-height: 0; padding: 16px; }
+.tabletop-app .entry-cards .role-card { width: 90px; }
+.tabletop-app .entry-form { padding: 22px; }
+.tabletop-app .entry-form h2 { font-size: 23px; margin: 10px 0; }
+.tabletop-app .room-forms { gap: 14px; }
+.tabletop-app .entry-form .field { margin-top: 12px; }
+.tabletop-app .connection-card { margin-top: 16px; padding: 14px 18px; }
+.tabletop-app .lobby-grid { margin-top: 18px; gap: 18px; }
+.tabletop-app .lobby-crew, .tabletop-app .lobby-options { padding: 20px; }
+.tabletop-app .crew-grid { gap: 10px; margin: 16px 0; }
+.tabletop-app .crew-seat { min-height: 75px; padding: 12px; }
+.tabletop-app .lobby-options h2 { font-size: 23px; }
+
+@media (max-width: 1100px) {
+  .tabletop-app .local-status, .session-bar .eyebrow { display: none; }
+  .tabletop-app .play-screen { padding: 8px 12px 0; gap: 7px; }
+  .tabletop-app .stage-layout { gap: 10px; grid-template-columns: minmax(0, 1fr) 300px; }
+  .action-column { padding: 13px; gap: 12px; }
+  .stage-layout .seat-back { display: none; }
+  .stage-layout .seat { width: 17%; max-width: 105px; }
+  .stage-layout .seat-name { font-size: 10px; }
+  .stage-layout .seat-money { font-size: 15px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .tabletop-app .site-header { min-height: 38px; padding: 3px 12px; gap: 12px; }
+  .tabletop-app .brand-name { font-size: 15px; }
+  .tabletop-app .brand-en, .tabletop-app .brand-emblem { display: none; }
+  .tabletop-app .nav-btn { min-height: 30px; padding: 6px 9px; font-size: 11px; }
+  .tabletop-app .play-screen { padding: 4px 10px 0; gap: 4px; }
+  .session-bar { min-height: 28px; gap: 10px; }
+  .session-bar h1 { font-size: 15px; }
+  .session-bar .session-tag { padding: 3px 7px; font-size: 10px; }
+  .tabletop-app .stage-layout { grid-template-columns: minmax(0, 1fr) clamp(255px,34vw,350px); gap: 8px; }
+  .stage-layout .table-column { gap: 3px; }
+  .stage-layout .phase-bar { min-height: 25px; padding: 0 5px; }
+  .stage-layout .phase-item { font-size: 10px; gap: 4px; padding: 3px 5px; }
+  .stage-layout .step-number { width: 17px; height: 17px; font-size: 9px; }
+  .stage-layout .round-counter strong { font-size: 17px; }
+  .stage-layout .seat { padding: 3px 4px; max-width: 100px; width: 17%; gap: 0; }
+  .stage-layout .seat-back { display: none; }
+  .stage-layout .seat-money { font-size: 13px; margin-top: 2px; }
+  .stage-layout .seat-status { display: none; }
+  .stage-layout .seat-role { bottom: -17px; }
+  .stage-layout .claim-pill { font-size: 8px; padding: 2px; }
+  .stage-layout .seat-name { font-size: 10px; }
+  .stage-layout .table-deck { width: 14%; max-width: 64px; left: 4%; }
+  .stage-layout .loot-card { max-height: 100px; }
+  .stage-layout .loot-name { font-size: 7px; }
+  .stage-layout .loot-number { top: 4px; left: 2px; font-size: 18px; }
+  .stage-layout .loot-number small, .stage-layout .loot-name small, .stage-layout .deck-caption { display: none; }
+  .stage-layout .loot-bonuses { right: 0; top: 3px; bottom: 3px; gap: 1px; }
+  .stage-layout .loot-bonuses span { width: 10px; padding: 3px 1px; }
+  .stage-layout .dispatch-zone { left: 21%; right: 21%; top: 52%; }
+  .stage-layout .dispatch-row { gap: 3px; }
+  .stage-layout .dispatch-row > * { max-width: 44px; }
+  .stage-layout .zone-caption, .stage-layout .zone-note, .stage-layout .ability-ribbon { display: none; }
+  .stage-layout .card-caption > span { font-size: 10px; }
+  .stage-layout .role-mark { font-size: 9px; }
+  .stage-layout .pot-value { font-size: 21px; }
+  .stage-layout .cash-stack { height: 28px; width: 55px; }
+  .stage-layout .pot-label { font-size: 9px; margin: 0; }
+  .table-caption { min-height: 21px; font-size: 10px; }
+  .table-caption b { font-size: 13px; }
+  .action-column { padding: 9px 11px; gap: 7px; border-radius: 11px; }
+  .action-column-heading { padding-bottom: 5px; }
+  .action-column-heading > span { font-size: 8px; }
+  .stage-layout .hand-heading h2 { font-size: 12px; }
+  .stage-layout .hand-heading p { font-size: 10px; margin-top: 3px; }
+  .stage-layout .hand-cards { gap: 6px; margin-top: 7px; padding: 2px; }
+  .stage-layout .hand-card-wrap .card-picture { aspect-ratio: auto; height: clamp(24px,8vh,42px); }
+  .stage-layout .hand-card-wrap .card-detail { display: none; }
+  .stage-layout .card-caption { padding: 3px 0 1px; }
+  .stage-layout .action-bar { gap: 6px; padding-top: 7px; }
+  .stage-layout .action-title { font-size: 11px; }
+  .stage-layout .action-description { font-size: 9px; margin: 0; }
+  .stage-layout .primary-btn, .stage-layout .secondary-btn { min-height: 34px; padding: 8px; font-size: 11px; }
+  .stage-layout .public-panel h2 { font-size: 17px; margin-bottom: 5px; }
+  .stage-layout .public-panel p { font-size: 11px; line-height: 1.6; margin: 5px 0; }
+  .stage-layout .claim-choices { gap: 5px; margin-top: 8px; }
+  .stage-layout .choice { min-height: 34px; padding: 6px; font-size: 11px; }
+  .stage-layout .vote-chip { padding: 4px; font-size: 10px; }
+  .live-strip { min-height: 24px; padding-bottom: 0; }
+  .live-strip p { font-size: 10px; }
+  .audio-caption { padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom)); min-height: 20px; }
+  .tabletop-app .demo-controls { min-height: 31px; padding: 2px 8px; gap: 9px; }
+  .tabletop-app .demo-controls .secondary-btn { min-height: 26px; padding: 3px 10px; }
+  .tabletop-app .demo-controls select { padding: 2px; font-size: 10px; }
+}
+@media (orientation: portrait) and (max-width: 800px) {
+  .tabletop-app .site-header { min-height: 45px; padding: 5px 9px; gap: 6px; }
+  .tabletop-app .brand-name { font-size: 14px; letter-spacing: 1px; }
+  .tabletop-app .brand-en, .tabletop-app .brand-emblem { display: none; }
+  .tabletop-app .nav-btn { padding: 7px; min-height: 34px; font-size: 10px; }
+  .tabletop-app .top-nav { gap: 0; }
+  .tabletop-app .play-screen { padding: 5px 8px 0; gap: 5px; }
+  .session-bar { min-height: 30px; gap: 6px; flex-wrap: wrap; }
+  .session-bar h1 { font-size: 15px; }
+  .session-bar .session-tag { margin-left: auto; padding: 3px 5px; font-size: 9px; }
+  .session-tools { display: none; }
+  .tabletop-app .stage-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.04fr); gap: 7px; }
+  .stage-layout .table-column { gap: 3px; }
+  .stage-layout .phase-bar { min-height: 27px; padding: 0 5px; }
+  .stage-layout .phase-item { font-size: 10px; gap: 4px; padding: 3px 5px; }
+  .stage-layout .phases { gap: 10px; }
+  .stage-layout .step-number { width: 17px; height: 17px; font-size: 9px; }
+  .stage-layout .round-counter strong { font-size: 18px; }
+  .stage-layout .felt-table { border-radius: 18px; }
+  .stage-layout .seat { width: 18%; padding: 3px; }
+  .stage-layout .seat-money { font-size: 13px; margin-top: 3px; }
+  .stage-layout .seat-name { font-size: 9px; gap: 2px; }
+  .stage-layout .seat-status { display: none; }
+  .stage-layout .seat-role { bottom: -16px; }
+  .stage-layout .claim-pill { font-size: 8px; padding: 2px; }
+  .stage-layout .loot-card { border-width: 2px; max-width: 60px; }
+  .stage-layout .loot-name { font-size: 7px; }
+  .stage-layout .loot-name small, .stage-layout .loot-number small, .stage-layout .deck-caption, .stage-layout .zone-caption, .stage-layout .zone-note { display: none; }
+  .stage-layout .loot-bonuses span { width: 9px; }
+  .stage-layout .loot-bonuses { top: 4px; bottom: 4px; right: 0; }
+  .stage-layout .dispatch-zone { left: 22%; right: 23%; top: 52%; }
+  .stage-layout .dispatch-row { gap: 2px; }
+  .stage-layout .dispatch-row > * { max-width: 44px; }
+  .stage-layout .dispatch-row .card-caption > span { font-size: 8px; }
+  .stage-layout .felt-table.dense .dispatch-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+  .stage-layout .felt-table.dense .dispatch-row > * { width: 100%; max-width: none; height: 23px; aspect-ratio: auto; }
+  .stage-layout .felt-table.dense .dispatch-row .card-picture, .stage-layout .felt-table.dense .table-back img { display: none; }
+  .stage-layout .felt-table.dense .dispatch-row .card-caption { padding: 2px 0; }
+  .stage-layout .felt-table.dense .dispatch-row .card-caption > span { font-size: 10px; }
+  .stage-layout .felt-table.dense .empty-card, .stage-layout .felt-table.dense .table-back { font-size: 15px; }
+  .stage-layout .role-mark { font-size: 8px; }
+  .stage-layout .cash-stack { width: 50px; height: 31px; }
+  .stage-layout .pot-label { font-size: 8px; }
+  .stage-layout .pot-value { font-size: 19px; }
+  .stage-layout .table-callout, .stage-layout .ability-ribbon { display: none; }
+  .table-caption { min-height: 24px; font-size: 9px; padding: 0 5px; }
+  .table-caption b { font-size: 14px; }
+  .action-column { padding: 10px 12px; gap: 8px; border-radius: 12px; }
+  .action-column-heading { padding-bottom: 6px; }
+  .stage-layout .hand-heading h2 { font-size: 13px; }
+  .stage-layout .hand-heading p { font-size: 10px; margin-top: 3px; }
+  .stage-layout .hand-cards { grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 8px; gap: 7px; }
+  .stage-layout .hand-card-wrap .card-picture { height: clamp(24px,5.3dvh,58px); aspect-ratio: auto; }
+  .stage-layout .card-caption { padding: 3px; }
+  .stage-layout .card-caption > span { font-size: 11px; }
+  .stage-layout .card-detail { display: none; }
+  .stage-layout .action-bar { gap: 7px; padding-top: 8px; }
+  .stage-layout .public-panel h2 { font-size: 19px; margin-bottom: 7px; }
+  .stage-layout .public-panel p { font-size: 11px; margin: 6px 0; }
+  .stage-layout .primary-btn, .stage-layout .secondary-btn { min-height: 38px; padding: 9px 11px; }
+  .live-strip { min-height: 27px; }
+  .tabletop-app .demo-controls { gap: 7px; padding: 4px 7px; min-height: 36px; }
+  .tabletop-app .demo-controls > span { display: none; }
+  .tabletop-app .demo-controls .secondary-btn { padding: 4px 8px; }
+  .tabletop-app .demo-controls label { font-size: 9px; gap: 3px; }
+  .tabletop-app .demo-controls select { max-width: 65px; font-size: 10px; }
+  .tabletop-app .online-shell { padding: 14px; }
+  .tabletop-app .online-shell h1 { font-size: 23px; }
+  .tabletop-app .entry-layout, .tabletop-app .lobby-grid { grid-template-columns: 1fr; gap: 12px; margin-top: 14px; }
+  .tabletop-app .demo-entry { padding: 18px; }
+  .tabletop-app .demo-entry h2 { font-size: 24px; }
+  .tabletop-app .entry-cards { display: none; }
+  .tabletop-app .entry-bottom { margin-top: 16px; }
+  .tabletop-app .crew-seat { padding: 8px; min-height: 65px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabletop-app *, .tabletop-app *:before, .tabletop-app *:after { animation: none !important; transition: none !important; }
+}
