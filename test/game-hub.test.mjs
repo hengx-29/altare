@@ -14,6 +14,11 @@ test('两个首页保持一致且移除游戏标签、背景与介绍区',async(
   assert.match(page,/<body class="library">/);assert.match(page,/id="library"[^>]*aria-pressed="true"/);
   assert.match(page,/aria-label="hengx 游戏大厅"/);assert.match(page,/class="wordmark"/);
   assert.doesNotMatch(page,/Altare/);
+  const wordmark=page.match(/<svg class="wordmark"[\s\S]*?<\/svg>/)[0];
+  assert.match(wordmark,/width="198" height="82"/);assert.doesNotMatch(wordmark,/wordmark-swash/);
+  const admin=await readFile(new URL('../dashboard/index.html',import.meta.url),'utf8');
+  const links=[...admin.matchAll(/<a class="brand"[^>]*>[\s\S]*?<\/a>/g)];assert.equal(links.length,2);
+  for(const [link] of links){assert.match(link,/href="\/"/);assert.ok(link.includes(wordmark));}
 });
 
 test('公开目录只含游戏展示字段，排除手工服务，路径来自扫描目录', async () => {
