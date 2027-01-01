@@ -59,7 +59,8 @@ test('百万美金由后台发现并独立启动，默认入口进入大厅且�
     assert.equal((await fetch(`${origin}/${folder}/${path}`)).status, 404, path);
   }
   await manager.updateProject(folder, { isDefault: true });
-  for (const prefix of ['/', `/p/${folder}/`]) {
+  assert.match(await (await fetch(origin+'/')).text(), /Altare.*游戏大厅/);
+  for (const prefix of [`/${folder}/`, `/p/${folder}/`]) {
     assert.match(await (await fetch(origin + prefix)).text(), /id="online-app"/);
     assert.equal((await fetch(origin + prefix + 'api/info')).status, 200);
     assert.equal((await fetch(origin + prefix + 'src/online.js')).status, 200);

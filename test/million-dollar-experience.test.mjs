@@ -13,6 +13,7 @@ import * as view from '../public/million-dollar-tabletop/src/ui.js';
 import * as experience from '../public/million-dollar-tabletop/src/experience.js';
 import { RELEASE } from '../public/million-dollar-tabletop/src/release.js';
 import { createMobileScreen } from '../public/million-dollar-tabletop/src/mobile-screen.js';
+import { catalogView, cardDetail } from '../public/million-dollar-tabletop/src/card-catalog.js';
 
 const soloScript = (await readFile(new URL('../public/million-dollar-tabletop/src/app.js', import.meta.url), 'utf8')).replace(/import\s+[\s\S]*?from\s+"[^"]+";/g, '');
 function soloPage() {
@@ -21,7 +22,7 @@ function soloPage() {
     innerHTML: '', open: false, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} },
     showModal() { this.open = true; }, close() { this.open = false; },
   }]));
-  const context = { ...engine, ...data, ...ai, ...view, ...experience, createMobileScreen, playerView, RELEASE, structuredClone, console,
+  const context = { ...engine, ...data, ...ai, ...view, ...experience, catalogView, cardDetail, createMobileScreen, playerView, RELEASE, structuredClone, console,
     FormData: class { constructor(form) {this.values=form.values;} get(name){return this.values[name];} },
     localStorage: { getItem() { return null; }, setItem() {} },
     document: { querySelector: id => nodes[id], querySelectorAll: () => [], addEventListener(type,handler) {handlers[type]=handler;} },
@@ -31,6 +32,16 @@ function soloPage() {
   runInNewContext(soloScript, context);
   return { context, nodes, handlers };
 }
+
+test('单机标题栏有联机，更多中的所有卡片可切换分类并查看详情',()=>{
+  const {nodes,handlers}=soloPage();
+  assert.match(nodes['#app'].innerHTML,/play.html[?]panel=online/);
+  const click=dataset=>handlers.click({target:{closest:()=>({dataset})}});
+  click({action:'more'});assert.match(nodes['#modal'].innerHTML,/所有卡片/);
+  click({action:'cards',category:'cash'});assert.match(nodes['#modal'].innerHTML,/500万美金/);
+  click({action:'card-detail',card:'us-bullion'});assert.match(nodes['#modal'].innerHTML,/1,700万/);
+  click({action:'cards',category:'aids'});assert.match(nodes['#modal'].innerHTML,/参与／退出牌/);
+});
 
 for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段保留操作，单机与联机模板均可渲染', () => {
   let demo = createDemo(count), iterations = 0;

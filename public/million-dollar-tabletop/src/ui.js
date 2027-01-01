@@ -14,6 +14,8 @@ export function tableLayout({mode, round, index, player, board, message, operati
   return `<main class="play-screen table-layout ${mode}-screen"><section class="round-steps" data-region="steps" aria-label="对局步骤"><ol>${steps}</ol><span class="round-label">第 ${round} / 5 轮</span></section><section class="table-dock player-strip" data-region="player" aria-label="资产与手牌">${player}</section><div class="stage-layout"><section class="table-column" data-region="table" aria-label="公开牌桌">${board}</section><aside class="action-column" data-region="message" aria-label="消息">${message}</aside><footer class="operation-panel" data-region="operations" aria-label="当前操作">${operations}</footer></div></main>`;
 }
 const paths = {
+  cash: "M2 6h20v12H2zM8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0M5 9v6m14-6v6",
+  briefcase: "M3 7h18v14H3zM8 7V3h8v4M3 13h18m-11-2v4h4v-4",
   more: "M4 11h2v2H4zM11 11h2v2h-2zM18 11h2v2h-2z",
   expand: "M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5",
   chat: "M3 3h18v13H9l-6 5V3zM7 7h10M7 11h7",

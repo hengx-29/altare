@@ -4,6 +4,7 @@ import { actionOwners, turnInfo, roundRecap, demoDelay } from "../public/million
 import { createDemo, stepDemo } from "../public/million-dollar-tabletop/src/demo.js";
 import { playerView } from "../public/million-dollar-tabletop/src/player-view.js";
 import { tableView, header, homeView, moreView } from "../public/million-dollar-tabletop/src/online-view.js";
+import * as onlineViews from "../public/million-dollar-tabletop/src/online-view.js";
 import * as experience from "../public/million-dollar-tabletop/src/experience.js";
 
 test("四步完整显示，资产手牌在牌桌前，消息与操作分别在牌桌后",()=>{
@@ -31,19 +32,22 @@ test("四步完整显示，资产手牌在牌桌前，消息与操作分别在�
 test("标题栏功能带图标和短字，首页简介简短且保留三种入口",()=>{
   const head=header('home',false);
   assert.doesNotMatch(head,/version-badge|brand-en|header-caption/);
-  for(const label of ['演示','单机','设置']) assert.match(head,new RegExp('</svg><span>'+label+'</span>'));
+  for(const label of ['演示','联机','单机','更多']) assert.match(head,new RegExp('</svg><span>'+label+'</span>'));
   const saved=globalThis.location;globalThis.location={search:'?room=123456'};
   try {
     const page=homeView({addresses:['http://private-host:1234']});
     assert.match(page,/class="game-intro"/);
     assert.match(page,/3–9人.*谈判.*虚张声势/);
     assert.match(page,/5000万/);
-    assert.match(page,/id="create-room"/);assert.match(page,/id="join-room"/);
-    assert.match(page,/id="demo-count"/);assert.match(page,/value="123456"/);
+    assert.match(page,/assets[/]heist-cover.svg/);
+    assert.doesNotMatch(page,/id="create-room"|id="join-room"|class="demo-entry"/);
+    assert.equal(typeof onlineViews.roomForms,'function');
+    const rooms=onlineViews.roomForms();
+    assert.match(rooms,/id="create-room"/);assert.match(rooms,/id="join-room"/);assert.match(rooms,/value="123456"/);
     assert.doesNotMatch(page,/connection-card|private-host|视频唯一|WATCH THE WHOLE/);
   } finally {if(saved===undefined)delete globalThis.location;else globalThis.location=saved;}
   const tools=moreView(null,{home:true});
-  assert.match(tools,/data-do="release"/);assert.match(tools,/data-do="help"/);assert.match(tools,/data-audio="open"/);
+  assert.match(tools,/data-do="release"/);assert.match(tools,/data-do="help"/);assert.match(tools,/data-audio="open"/);assert.match(tools,/data-do="cards"/);
   assert.doesNotMatch(tools,/data-do="standings"|data-do="history"/);
 });
 

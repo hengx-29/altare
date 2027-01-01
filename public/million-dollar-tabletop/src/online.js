@@ -7,6 +7,8 @@ import { createTableAudio, installAudioControls } from "./audio.js";
 import { teachingDelay, phaseLesson, actionFeedback, turnInfo } from "./experience.js";
 import { RELEASE } from "./release.js";
 import { createMobileScreen } from "./mobile-screen.js";
+import { roomForms } from "./online-view.js";
+import { catalogView, cardDetail } from "./card-catalog.js";
 
 const sound = createTableAudio();
 
@@ -46,6 +48,8 @@ const ui = {
 };
 const mobileScreen = createMobileScreen(globalThis, {isActive: () => mode === "demo" || mode === "room"});
 function toast(text) {
+  const feedback = modal.open ? modal.querySelector("[data-panel-feedback]") : null;
+  if (feedback) {feedback.hidden=false;feedback.textContent=text;return;}
   const el = $("#toast");
   el.textContent = text;
   el.classList.add("toast-visible");
@@ -296,6 +300,7 @@ async function connect() {
     ui.busy = false;
     render();
     void watch();
+    if (ui.panel === "online") closeModal();
   } catch (e) {
     ui.busy = false;
     ui.error = e.message;
@@ -414,7 +419,7 @@ function currentTable() {
 }
 function setModalContent(title, body) {
   modal.classList.toggle("hand-drawer", ui.panel === "hand");
-  modal.innerHTML = `<div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-do="close" aria-label="关闭面板">${icon("close", 16)}</button></div><div class="modal-body">${body}</div>`;
+  modal.innerHTML = `<div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-do="close" aria-label="关闭面板">${icon("close", 16)}</button></div><div class="modal-body"><p class="panel-feedback" data-panel-feedback role="alert" hidden></p>${body}</div>`;
 }
 function openModal(title, body, panel = null) {
   ui.panel = panel;
@@ -599,7 +604,14 @@ document.addEventListener("click", async (e) => {
   if (!el || el.disabled) return;
   const action = el.dataset.do;
   if (action === "close") return closeModal();
-  if (action === "release") return openModal("版本与更新", `<p><b>v${RELEASE.version}</b> · ${RELEASE.title}</p><p>完整四步进度、资产与手牌栏、手机分层布局和简洁首页。上一发布标签：${RELEASE.previous}。</p><p>需要回退时告诉维护者目标版本即可，Git 标签保存对应代码；重新部署会重建在线房间。</p>`);
+  if (action === "multiplayer") {
+    if (mode === "room" && snapshot) return invite();
+    if (mode === "room" && credential) return connect();
+    return openModal("联机 · 创建或加入",roomForms(),"online");
+  }
+  if (action === "cards") return openModal("所有卡片",catalogView(el.dataset.category),"cards");
+  if (action === "card-detail") return openModal("卡片详情",cardDetail(el.dataset.card),"cards");
+  if (action === "release") return openModal("版本与更新", `<p><b>v${RELEASE.version}</b> · ${RELEASE.title}</p><p>全新游戏大厅、原创分赃封面、联机弹窗与分类卡片图鉴。上一发布标签：${RELEASE.previous}。</p><p>需要回退时告诉维护者目标版本即可，Git 标签保存对应代码；重新部署会重建在线房间。</p>`);
   if (action === "confirm-action") {
     const pending = ui.pendingAction;
     if (!pending) return;
@@ -851,3 +863,5 @@ api("/api/info")
 if (new URLSearchParams(location.search).get("mode") === "demo")
   startDemo(Number(new URLSearchParams(location.search).get("count")) || 6);
 else if (credential) void connect();
+else if (new URLSearchParams(location.search).get("panel") === "online" || new URLSearchParams(location.search).has("room"))
+  openModal("联机 · 创建或加入",roomForms(),"online");

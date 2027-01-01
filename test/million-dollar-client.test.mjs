@@ -8,6 +8,8 @@ import { handView, demoSettings, resultTable, actionDetails, moreView, eventDeta
 import { demoDelay } from '../public/million-dollar-tabletop/src/experience.js';
 import { RELEASE } from '../public/million-dollar-tabletop/src/release.js';
 import { createMobileScreen } from '../public/million-dollar-tabletop/src/mobile-screen.js';
+import { roomForms } from '../public/million-dollar-tabletop/src/online-view.js';
+import { catalogView, cardDetail } from '../public/million-dollar-tabletop/src/card-catalog.js';
 import * as experience from '../public/million-dollar-tabletop/src/experience.js';
 
 const script = (await readFile(new URL('../public/million-dollar-tabletop/src/online.js', import.meta.url), 'utf8'))
@@ -25,6 +27,7 @@ async function page(href) {
     listeners: {}, addEventListener(type, listener) { this.listeners[type] = listener; },
     showModal() { this.open = true; }, close() { this.open = false; this.listeners.close?.(); },
   }]));
+  const panelFeedback={textContent:'',hidden:true};nodes['#online-modal'].querySelector=()=>panelFeedback;
   const context = {
     URL, URLSearchParams, AbortController, AbortSignal, TextDecoder,
     FormData: class { constructor(form) { this.values = form.values; } get(name) { return this.values[name]; } },
@@ -32,7 +35,7 @@ async function page(href) {
     document: { querySelector: id => nodes[id] || null, addEventListener(type, handler) { handlers[type] = handler; } },
     window: { addEventListener() {} }, sessionStorage: { getItem() { return null; } },
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; }, clearTimeout(id) { timers.delete(id); }, esc: String, icon: () => '',
-    ...experience, moreView, eventDetailView, createMobileScreen, createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
+    ...experience, roomForms, catalogView, cardDetail, moreView, eventDetailView, createMobileScreen, createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
     header: () => '', homeView: () => '', lobbyView: () => '', tableView: () => '',
     createTableAudio: () => ({ transition(before,after) { soundEvents.push({before,after}); }, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
     fetch: async (input, options = {}) => {
@@ -51,8 +54,33 @@ async function page(href) {
   };
   runInNewContext(script, context);
   await new Promise(resolve => setImmediate(resolve));
-  return { context, calls, nodes, soundEvents, handlers, timers };
+  return { context, calls, nodes, soundEvents, handlers, timers, panelFeedback };
 }
+
+test('联机表单按需打开，邀请自动打开，图鉴分类与详情不改变对局',async()=>{
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/?panel=online&room=123456');
+  const click=dataset=>handlers.click({target:{closest:s=>s==='[data-do]'?{dataset}:null}});
+  assert.equal(nodes['#online-modal'].open,true);assert.match(nodes['#online-modal'].innerHTML,/create-room/);
+  await click({do:'close'});assert.equal(nodes['#online-modal'].open,false);
+  await click({do:'multiplayer'});assert.match(nodes['#online-modal'].innerHTML,/join-room/);
+  await click({do:'cards',category:'loot'});assert.match(nodes['#online-modal'].innerHTML,/斯特拉迪瓦里/);
+  await click({do:'card-detail',card:'us-bullion'});assert.match(nodes['#online-modal'].innerHTML,/1,700万/);
+  assert.equal(runInNewContext('mode',context),'home');
+  context.next={code:'123456',revision:1,self:0,members:[{id:0,name:'我'}]};
+  runInNewContext('mode="room"; snapshot=next;',context);
+  await click({do:'multiplayer'});assert.match(nodes['#online-modal'].innerHTML,/123456/);assert.doesNotMatch(nodes['#online-modal'].innerHTML,/create-room/);
+});
+
+test('创建失败保留表单与输入，成功连接后关闭联机面板',async()=>{
+  const {context,nodes,handlers,panelFeedback}=await page('https://games.example/million-dollar-tabletop/?panel=online');
+  const modal=nodes['#online-modal'];const form={id:'create-room',values:{name:'玩家'},matches:()=>true,querySelector:()=>({disabled:false})};
+  const before=modal.innerHTML;
+  context.fetch=async()=>Response.json({error:'房间已满'},{status:409});
+  await handlers.submit({target:form,preventDefault(){}});assert.equal(modal.open,true);assert.equal(modal.innerHTML,before);
+  assert.equal(panelFeedback.hidden,false);assert.equal(panelFeedback.textContent,'房间已满');
+  context.fetch=async input=>String(input).endsWith('/state')?Response.json({code:'123456',revision:1,self:0,members:[{id:0,name:'玩家'}]}):String(input).endsWith('/events')?{ok:true,body:{getReader:()=>({read:async()=>{context.disconnect();return {done:true};}})}}:Response.json({code:'123456',session:'seat'});
+  await handlers.submit({target:form,preventDefault(){}});assert.equal(modal.open,false);assert.equal(runInNewContext('mode',context),'room');
+});
 
 for (const prefix of ['/', '/million-dollar-tabletop/', '/p/million-dollar-tabletop/']) {
   test(`联机客户端在 ${prefix} 下向当前项目发送接口请求`, async () => {

@@ -639,3 +639,71 @@
   .tabletop-app .online-shell .entry-layout { margin-top: 12px; gap: 12px; }
   .tabletop-app .online-shell .entry-form, .tabletop-app .online-shell .demo-entry { padding: 15px; }
 }
+
+/* v3.0：封面入口、分类图鉴；底部只保留对局操作。 */
+.panel-feedback { padding: 9px 12px; border-radius: 7px; background: #ecd9ae; color: #3d2c21; font-size: 12px; }
+.panel-feedback[hidden] { display: none; }
+.tabletop-app { grid-template-rows: minmax(0,1fr); }
+.tabletop-app > .audio-caption { display: none; }
+.tabletop-app .screen-hint { inset: calc(8px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) auto max(8px,env(safe-area-inset-left)); }
+.tabletop-app #toast { top: calc(64px + env(safe-area-inset-top)); bottom: auto; max-width: calc(100vw - 28px); }
+.tabletop-app .operation-panel .operation-status { display: none; }
+.tabletop-app .online-shell.heist-home { display: flex; padding: 18px 24px 24px; overflow: auto; max-width: 1800px; }
+.heist-hero { position: relative; isolation: isolate; flex: 1; min-height: 400px; border: 1px solid #d7bd7e40; border-radius: 18px; overflow: hidden; display: flex; align-items: center; background: #10291f; }
+.heist-cover { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; object-position: 68% center; z-index: -2; }
+.heist-hero:after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#0b201bf2 0%,#0b201bbb 32%,#0b201b10 80%),linear-gradient(0deg,#0b201b70,transparent 40%); }
+.heist-copy { width: min(510px,49%); margin: 5% 5.5%; }
+.heist-kicker { font-size: 10px; color: var(--gold); letter-spacing: 4px; }
+.tabletop-app .heist-home h1 { font-size: clamp(32px,4.6vw,66px); line-height: 1.24; margin: 17px 0; color: #f5ebd5; }
+.heist-copy .game-intro { max-width: 370px; color: #dbdbc5; line-height: 1.9; }
+.heist-actions { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+.heist-actions :is(button,a) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; text-decoration: none; min-height: 43px; }
+.heist-meta { display: flex; gap: 22px; font-size: 10px; letter-spacing: 1px; color: #c8caac; margin-top: 25px; }
+.modal-body .room-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.modal-body .entry-form { min-width: 0; padding: 16px; border: 1px solid #cbb77940; border-radius: 10px; background: #142c23; }
+.modal-body .entry-form h2 { font-size: 20px; margin: 0 0 18px; }
+.modal-body .entry-form .modal-grid { grid-template-columns: 1fr; }
+.catalog-tabs { display: flex; gap: 7px; flex-wrap: wrap; }
+.catalog-tabs button { display: inline-flex; gap: 6px; align-items: center; min-height: 38px; }
+.catalog-tabs .active { background: #cdb77c; color: #182b22; }
+.catalog-note { color: var(--muted); font-size: 11px; line-height: 1.8; }
+.catalog-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-top: 16px; }
+.catalog-card { min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 9px; border: 1px solid #b5a46b50; border-radius: 10px; background: #0e241c; color: var(--cream); text-align: left; cursor: pointer; }
+.catalog-card:hover, .catalog-card:focus-visible { border-color: var(--gold); background: #213c2d; }
+.catalog-card > :is(span,small) { padding: 0 3px; font-size: 12px; }
+.catalog-card > small { font-size: 9px; color: var(--muted); }
+.catalog-card .role-card { width: 100%; pointer-events: none; }
+.catalog-card .card-picture { height: 120px; }
+.catalog-loot, .catalog-symbol { min-height: 160px; padding: 20px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; text-align: center; border-radius: 6px; background: repeating-linear-gradient(45deg,#c7b57810 0 1px,transparent 1px 9px),#294735; border: 1px solid #bfae7740; }
+.catalog-loot > span { font-family: var(--serif); font-size: 30px; color: #e6ce8f; }
+.catalog-loot > b { font-size: 14px; color: #ede5cf; }
+.catalog-loot > small { font-size: 10px; color: #b5c6aa; }
+.catalog-detail { display: grid; gap: 12px; }
+.catalog-detail > .catalog-card { justify-self: start; padding: 8px 14px; }
+.catalog-detail > .role-card { max-width: 220px; }
+.catalog-detail > :is(.catalog-loot,.catalog-symbol) { max-width: 280px; }
+.catalog-detail > :is(p,h3,ul) { margin: 0; line-height: 1.8; }
+@media(max-width:700px) {
+  .tabletop-app .online-shell.heist-home { padding: 9px; }
+  .heist-hero { min-height: 340px; align-items: end; }
+  .heist-copy { width: 100%; margin: 26px 22px; }
+  .heist-cover { object-position: 72% center; opacity: .7; }
+  .heist-hero:after { background: linear-gradient(0deg,#0b201bfa,#0b201b99 60%,#0b201b10); }
+  .tabletop-app .heist-home h1 { font-size: clamp(31px,8vw,46px); }
+  .heist-copy .game-intro { max-width: 390px; font-size: 12px; }
+  .heist-actions { margin-top: 19px; }
+  .heist-meta { margin-top: 17px; }
+  .modal-body .room-forms { grid-template-columns: 1fr; }
+  .catalog-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+}
+@media(orientation:landscape) and (max-height:520px) {
+  .heist-hero { min-height: 245px; align-items: center; }
+  .heist-copy { margin: 18px 5%; width: 48%; }
+  .tabletop-app .heist-home h1 { font-size: 30px; margin: 10px 0; }
+  .heist-copy .game-intro { font-size: 11px; line-height: 1.6; }
+  .heist-actions { margin-top: 13px; gap: 8px; }
+  .heist-actions :is(button,a) { min-height: 34px; font-size: 11px; padding: 7px 10px; }
+  .heist-meta { display: none; }
+  .heist-kicker { font-size: 8px; }
+  .modal-body .room-forms { grid-template-columns: 1fr 1fr; }
+}

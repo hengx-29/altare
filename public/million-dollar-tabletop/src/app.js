@@ -1,4 +1,5 @@
 import { RELEASE } from "./release.js";
+import { catalogView, cardDetail } from "./card-catalog.js";
 import { createMobileScreen } from "./mobile-screen.js";
 import { actionOwners, turnInfo, roundRecap, actionFeedback, phaseLesson, PHASE_NAMES } from "./experience.js";
 import { playerView } from "./player-view.js";
@@ -572,7 +573,7 @@ function renderSidebar() {
 }
 function openMore() {
   ui.modal = "more";
-  const tools = [["standings","chart","资产明细"],["history","clock","对局记录"],["briefing","info","本轮档案"],["rules","book","规则"],["new","plus","新对局"],["release","info","版本 v"+RELEASE.version]];
+  const tools = [["cards","cards","所有卡片"],["standings","chart","资产明细"],["history","clock","对局记录"],["briefing","info","本轮档案"],["rules","book","规则"],["new","plus","新对局"],["release","info","版本 v"+RELEASE.version]];
   modalShell("更多功能", `<div class="modal-body"><div class="more-tools">${tools.map(([action,glyph,label]) => `<button class="secondary-btn" data-action="${action}">${icon(glyph)}${label}</button>`).join("")}<button class="secondary-btn" data-audio="open">${icon("sound")}声音设置</button><button class="secondary-btn" data-screen="retry">${icon("expand")}全屏横屏</button><a class="secondary-btn" href="./play.html">${icon("home")}联机大厅</a><a class="secondary-btn" href="./play.html?mode=demo">${icon("play")}自动演示</a></div></div>`);
 }
 function render() {
@@ -580,7 +581,7 @@ function render() {
   void mobileScreen.enter();
   const pub = getPublicView(game), id = viewer(), panel = renderActions();
   const player = `<div class="dock-player"><span>${id >= 0 ? esc(game.players[id].name) : "私密交接中"}</span><b>${id >= 0 ? cash(game.players[id].money)+"万" : "—"}</b></div>${id >= 0 ? renderHandFold() : ""}<span class="table-context">${config.mode === "hotseat" ? "同屏" : "单机"} · ${game.players.length}人</span>`;
-  const head = `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><span class="brand-name">百万美金</span></a><nav class="top-nav" aria-label="主要功能"><button class="nav-btn" data-action="more" aria-label="更多功能">${icon("more",16)}<span>更多</span></button></nav></header>`;
+  const head = `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><span class="brand-name">百万美金</span></a><nav class="top-nav" aria-label="主要功能"><a class="nav-btn" href="./play.html?panel=online" aria-label="联机">${icon("users",16)}<span>联机</span></a><button class="nav-btn" data-action="more" aria-label="更多功能">${icon("more",16)}<span>更多</span></button></nav></header>`;
   app.innerHTML = head + tableLayout({mode:"solo",round:game.round,index:phaseIndex(),player,board:renderBoard(pub),message:panel.message,operations:panel.operations});
   ensurePrivacy();
   if (modal.open && ["hand","decision","negotiation"].includes(ui.modal)) {
@@ -799,6 +800,8 @@ document.addEventListener("click", (event) => {
   if (!el || el.disabled) return;
   const action = el.dataset.action;
   if (action === "close") return closeModal();
+  if (action === "cards") {ui.modal="cards";return modalShell("所有卡片",`<div class="modal-body">${catalogView(el.dataset.category,"data-action")}</div>`);}
+  if (action === "card-detail") {ui.modal="cards";return modalShell("卡片详情",`<div class="modal-body">${cardDetail(el.dataset.card,"data-action")}</div>`);}
   if (action === "confirm-action") {
     const pending = ui.pendingAction;
     if (!pending) return;
@@ -815,7 +818,7 @@ document.addEventListener("click", (event) => {
     render();
     return;
   }
-  if (action === "release") return modalShell("版本与更新", `<div class="modal-body"><p>v${RELEASE.version} · ${RELEASE.title}</p><p>完整四步进度、资产与手牌栏、手机分层布局和简洁首页。上一版本标签：${RELEASE.previous}。需要回退时告诉维护者目标版本。</p></div>`);
+  if (action === "release") return modalShell("版本与更新", `<div class="modal-body"><p>v${RELEASE.version} · ${RELEASE.title}</p><p>全新游戏大厅、原创分赃封面、联机弹窗与分类卡片图鉴。上一版本标签：${RELEASE.previous}。需要回退时告诉维护者目标版本。</p></div>`);
   if (action === "decision" || action === "negotiation") {
     ui.modal = action;
     ui.panelPhase = game.phase;
