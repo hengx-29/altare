@@ -7,3 +7,33 @@ main{padding:12px 6.4vw 50px}.shelf{position:relative}.library-heading{display:f
 @media(max-height:600px) and (orientation:landscape){.topbar{height:63px}.game-rail{min-height:138px;padding-bottom:8px}.game-tile{width:76px;flex-basis:76px}.cover{height:76px;border-radius:10px}.game-tile.selected{width:95px;flex-basis:95px}.selected .cover{height:95px}.cover b{font-size:13px;bottom:8px}.selected .cover b{font-size:16px}.tile-title{font-size:9px;margin-top:8px}.library-heading{margin-bottom:1px}.launch{padding:10px 20px;min-width:155px;font-size:12px}main{padding-bottom:20px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 .game-actions{display:flex;align-items:center;gap:23px;padding:8px 0 20px}
+
+/* 分层光场：只移动图层，避免逐帧脚本和大面积模糊。 */
+.tech-scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 74% 35%,#101e3d 0%,#080e1e 48%,#060a13 100%)}
+.tech-scene:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#060a1370,transparent 32%,#060a1330 76%,#060a13b0);pointer-events:none}
+.tech-glow{position:absolute;inset:-12%;background:radial-gradient(ellipse at 77% 39%,#12bac726,transparent 36%),radial-gradient(ellipse at 36% 67%,#7954ef24,transparent 42%);animation:tech-drift 22s ease-in-out infinite alternate}
+.tech-orbit{position:absolute;width:min(74vw,1000px);aspect-ratio:1;right:-12%;top:8%;border:1px solid #58d7ed14;border-radius:50%;background:conic-gradient(from 30deg,transparent 8%,#65e8ff0a 18%,transparent 28%,transparent 58%,#8c76ff0a 68%,transparent 78%);animation:tech-orbit 85s linear infinite}
+.tech-orbit:before,.tech-orbit:after{content:"";position:absolute;border-radius:50%;inset:9%;border:1px dashed #61d6f524}
+.tech-orbit:after{inset:22%;border:1px solid #9b90ff1a;box-shadow:0 0 70px #52c7ff06,inset 0 0 70px #52c7ff06}
+.tech-grid{position:absolute;left:-40%;width:180%;height:110%;top:53%;transform-origin:center top;transform:perspective(620px) rotateX(62deg);background-image:linear-gradient(#51c9ed17 1px,transparent 1px),linear-gradient(90deg,#51c9ed17 1px,transparent 1px);background-size:76px 76px;mask-image:linear-gradient(transparent,#0009 20%,#000 60%,transparent 94%)}
+.tech-traces{position:absolute;inset:0;overflow:hidden}
+.tech-traces i{position:absolute;left:-28%;top:64%;width:22%;height:1px;background:linear-gradient(90deg,transparent,#68dcff85,transparent);transform:rotate(-22deg);animation:tech-trace 16s ease-in-out infinite;opacity:0}
+.tech-traces i:nth-child(2){top:84%;animation-delay:-6s;animation-duration:21s;background:linear-gradient(90deg,transparent,#b5a0ff65,transparent)}
+.tech-traces i:nth-child(3){top:42%;animation-delay:-12s;animation-duration:25s;width:14%}
+.tech-particles{position:absolute;inset:-6%;background-image:radial-gradient(circle at 18% 30%,#9bdfff90 0 1px,transparent 2px),radial-gradient(circle at 72% 22%,#d8bcff90 0 1px,transparent 2px),radial-gradient(circle at 48% 74%,#92ccff70 0 1px,transparent 2px),radial-gradient(circle at 86% 68%,#81ebf980 0 1.5px,transparent 2.5px),radial-gradient(circle at 62% 48%,#b4cfff80 0 1px,transparent 2px),radial-gradient(circle at 32% 52%,#8deeff60 0 1px,transparent 2px);animation:tech-float 18s ease-in-out infinite alternate}
+.cover{background:radial-gradient(ellipse at 60% 18%,#254058 0%,#142337 54%,#111b2e 100%);border-color:#91d9ff38;transition:transform .25s,box-shadow .25s,border-color .25s}
+.cover:after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,transparent 38%,#aff3ff0b 49%,transparent 60%);pointer-events:none}
+.controller-icon{display:block;position:absolute;top:13%;left:20%;width:60%;height:44%;color:#7bbfd2;opacity:.72;filter:drop-shadow(0 0 10px #43d6ff18);transition:color .25s,opacity .25s,filter .25s;pointer-events:none}
+.game-tile:hover .cover{border-color:#9fe6ff88;transform:translateY(-3px)}
+.selected .cover{border-color:#a4efff;box-shadow:0 0 0 3px #0b172a,0 0 0 5px #aeeaff,0 0 32px #39c9ef26,0 15px 45px #0007}
+.selected .controller-icon,.game-tile:hover .controller-icon{color:#a8edff;opacity:1;filter:drop-shadow(0 0 12px #54dcff55)}
+.motion-toggle{position:fixed;right:24px;bottom:22px;z-index:2;display:grid;place-items:center;width:38px;height:38px;border:1px solid #8bbfe633;border-radius:50%;background:#0a1424e6;color:#b9d7ea;transition:background .2s,border-color .2s}
+.motion-toggle:hover{background:#193248;border-color:#8fdbff80}.motion-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.play-symbol{display:none}.effects-paused .play-symbol{display:block}.effects-paused .pause-symbol{display:none}
+.effects-paused .tech-scene *{animation-play-state:paused}
+@keyframes tech-drift{from{transform:translate3d(-2%,-1%,0) scale(1)}to{transform:translate3d(3%,3%,0) scale(1.06)}}
+@keyframes tech-orbit{to{transform:rotate(360deg)}}
+@keyframes tech-trace{0%,18%{transform:translate3d(0,0,0) rotate(-22deg);opacity:0}28%{opacity:.7}64%{opacity:.4}80%,100%{transform:translate3d(130vw,-38vh,0) rotate(-22deg);opacity:0}}
+@keyframes tech-float{from{transform:translate3d(0,1%,0);opacity:.45}to{transform:translate3d(1%,-2%,0);opacity:.8}}
+@media(max-width:760px){.tech-orbit{width:120vw;right:-55%;top:26%}.tech-grid{background-size:58px 58px;top:58%}.tech-traces i:nth-child(3){display:none}.motion-toggle{right:16px;bottom:16px;width:34px;height:34px}.tech-glow{animation-duration:30s}}
+@media(prefers-reduced-motion:reduce){.tech-scene *{animation:none!important}.motion-toggle{display:none}}
+@media(forced-colors:active){.tech-scene{display:none}.controller-icon{filter:none}.cover{border:1px solid CanvasText}.selected .cover{outline:2px solid Highlight;box-shadow:none}}

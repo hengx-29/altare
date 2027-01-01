@@ -8,9 +8,9 @@ import { RELEASE } from "../public/million-dollar-tabletop/src/release.js";
 import { compareVersions, listReleases, planRollback, rollback } from "../scripts/releases.mjs";
 
 test("版本显示与两个包一致，小版本按整数递增", async () => {
-  assert.equal(RELEASE.version,"3.5");
-  assert.equal(RELEASE.tag,"v3.5");
-  assert.equal(RELEASE.previous,"v3.4");
+  assert.equal(RELEASE.version,"3.6");
+  assert.equal(RELEASE.tag,"v3.6");
+  assert.equal(RELEASE.previous,"v3.5");
   for(const file of ["../package.json","../public/million-dollar-tabletop/package.json"]) {
     const pkg=JSON.parse(await readFile(new URL(file,import.meta.url),"utf8"));
     assert.equal(pkg.version,RELEASE.version+".0");

@@ -41,5 +41,9 @@ $('#search-toggle').addEventListener('click',()=>showSearch($('#search-row').hid
 function setLibrary(value){document.body.classList.toggle('library',value);$('#library').classList.toggle('active',value);$('#library').setAttribute('aria-pressed',String(value));$('#library-title').textContent=value?'全部游戏':'你的游戏';}
 $('#library').addEventListener('click',()=>setLibrary(!document.body.classList.contains('library')));$('#retry').addEventListener('click',load);
 setLibrary(true);
+$('#motion-toggle').addEventListener('click',()=>{
+  const paused=!document.body.classList.contains('effects-paused');document.body.classList.toggle('effects-paused',paused);
+  const control=$('#motion-toggle'),label=paused?'播放背景动画':'暂停背景动画';control.setAttribute('aria-pressed',String(paused));control.setAttribute('aria-label',label);control.setAttribute('title',label);
+});
 function clock(){$('#clock').textContent=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());}clock();setInterval(clock,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load();});setInterval(()=>{if(!document.hidden)void load();},20000);void load();
