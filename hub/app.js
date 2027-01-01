@@ -40,5 +40,6 @@ function showSearch(show){$('#search-row').hidden=!show;if(show)query.focus();el
 $('#search-toggle').addEventListener('click',()=>showSearch($('#search-row').hidden));$('#search-close').addEventListener('click',()=>showSearch(false));query.addEventListener('input',render);query.addEventListener('keydown',e=>{if(e.key==='Escape')showSearch(false);});
 function setLibrary(value){document.body.classList.toggle('library',value);$('#library').classList.toggle('active',value);$('#library').setAttribute('aria-pressed',String(value));$('#library-title').textContent=value?'全部游戏':'你的游戏';}
 $('#library').addEventListener('click',()=>setLibrary(!document.body.classList.contains('library')));$('#retry').addEventListener('click',load);
+setLibrary(true);
 function clock(){$('#clock').textContent=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());}clock();setInterval(clock,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load();});setInterval(()=>{if(!document.hidden)void load();},20000);void load();

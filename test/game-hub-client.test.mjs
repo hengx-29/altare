@@ -19,12 +19,15 @@ test('大厅文字卡片转义且不含背景图片，访问路径限制有效',
 });
 test('大厅点击、键盘和触摸切换选择，停止游戏不能进入，搜索与刷新保留一致状态',async()=>{
   const {context,nodes,intervals}=await page(),rail=nodes.get('#games'),launch=nodes.get('#launch');
+  const library=nodes.get('#library');assert.equal(library.getAttribute('aria-pressed'),'true');assert.equal(context.document.body.classList.contains('library'),true);assert.equal(nodes.get('#library-title').textContent,'全部游戏');
   assert.equal(launch.getAttribute('href'),'/a/');
   rail.handlers.click({target:{closest:()=>({dataset:{game:'b'}})}});assert.equal(launch.getAttribute('href'),undefined);assert.equal(launch.getAttribute('aria-disabled'),'true');
   rail.handlers.keydown({key:'ArrowRight',preventDefault(){}});assert.equal(launch.getAttribute('href'),'/c/');
+  rail.handlers.touchstart({touches:[{clientX:100,clientY:50}]});rail.handlers.touchend({changedTouches:[{clientX:180,clientY:55}]});assert.equal(launch.getAttribute('aria-label'),'进入游戏：Gamma');
+  library.handlers.click();assert.equal(library.getAttribute('aria-pressed'),'false');
   rail.handlers.touchstart({touches:[{clientX:100,clientY:50}]});rail.handlers.touchend({changedTouches:[{clientX:180,clientY:55}]});assert.equal(launch.getAttribute('aria-label'),'进入游戏：Beta');
   assert.ok(!nodes.has('#backdrop'));assert.ok(!nodes.has('#description'));assert.ok(!nodes.has('#all-games'));
-  const library=nodes.get('#library');library.handlers.click();assert.equal(library.getAttribute('aria-pressed'),'true');library.handlers.click();assert.equal(library.getAttribute('aria-pressed'),'false');
+  library.handlers.click();assert.equal(library.getAttribute('aria-pressed'),'true');
   const query=nodes.get('#query');query.value='Gamma';query.handlers.input();assert.equal(launch.getAttribute('href'),'/c/');
   context.fetch=async()=>Response.json({games:[]});await intervals[1]();await new Promise(r=>setImmediate(r));assert.equal(nodes.get('#game-actions').hidden,true);
 });

@@ -11,6 +11,9 @@ test('两个首页保持一致且移除游戏标签、背景与介绍区',async(
   assert.equal(await readFile(new URL('../public/index.html',import.meta.url),'utf8'),page);
   assert.doesNotMatch(page,/id="(?:all-games|backdrop|feature|game-kind|game-title|description)"/);
   assert.match(page,/id="library"/);assert.match(page,/id="launch"/);
+  assert.match(page,/<body class="library">/);assert.match(page,/id="library"[^>]*aria-pressed="true"/);
+  assert.match(page,/aria-label="hengx 游戏大厅"/);assert.match(page,/class="wordmark"/);
+  assert.doesNotMatch(page,/Altare/);
 });
 
 test('公开目录只含游戏展示字段，排除手工服务，路径来自扫描目录', async () => {
@@ -57,7 +60,7 @@ test('独立静态服务的大厅资源和游戏目录可用，游戏独立启�
   await writeFile(join(root,'public','upload','index.html'),'<title>同名上传游戏</title>');
   child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','pipe'],windowsHide:true});
   const base=await new Promise((done,fail)=>{let out='';child.stdout.on('data',b=>{out+=b;const m=out.match(/http:[/][/]127[.]0[.]0[.]1:[0-9]+/);if(m)done(m[0]);});child.once('error',fail);child.once('exit',()=>fail(Error('服务提前结束')));});
-  assert.match(await(await fetch(base+'/')).text(),/Altare.*游戏大厅/);
+  assert.match(await(await fetch(base+'/')).text(),/hengx.*游戏大厅/);
   assert.doesNotMatch(await(await fetch(base+'/')).text(),/href=["']\/upload(?:["'/])/);
   const games=await(await fetch(base+'/_altare/games.json')).json();
   assert.equal(games.games.find(g=>g.name==='示例游戏').status,'available');
