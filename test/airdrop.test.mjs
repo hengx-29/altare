@@ -10,12 +10,20 @@ import {Readable} from 'node:stream';
 async function fixture(t,options={}) {
   const {openAirdrop}=await import('../upload/http.mjs');
   const dir=await mkdtemp(join(tmpdir(),'altare-airdrop-'));
-  let service,server,base;
-  const start=async()=>{service=await openAirdrop({dataDir:dir,options});server=createServer(async(req,res)=>{if(!await service.handle(req,res,new URL(req.url,'http://local'))) {res.writeHead(404);res.end();}});server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;};
+  let service,server,base,delayed;
+  const start=async()=>{service=await openAirdrop({dataDir:dir,options});server=createServer(async(req,res)=>{
+    if(delayed&&req.method===delayed.method&&req.url===delayed.path){
+      const ready=delayed.ready;delayed=undefined;
+      const writeHead=res.writeHead,end=res.end;let head,released=false;
+      res.writeHead=(...args)=>{head=args;return res;};
+      res.end=(...args)=>{ready(()=>{if(released)return;released=true;res.writeHead=writeHead;res.end=end;if(head)res.writeHead(...head);res.end(...args);});return res;};
+    }
+    if(!await service.handle(req,res,new URL(req.url,'http://local'))) {res.writeHead(404);res.end();}
+  });server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;};
   const stop=async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));await service.close();};
   await start();t.after(async()=>{await stop();await rm(dir,{recursive:true,force:true});});
   function device(){let cookie='',box='';return {async call(path='',method='GET',body,extra={}) {const raw=body instanceof Uint8Array || typeof body==='string';const response=await fetch(base+'/upload'+path,{method,headers:{Cookie:cookie,'X-Altare':'airdrop',...(box?{'X-Airdrop-Box':box}:{}),...(body!==undefined?{'Content-Type':raw?'application/octet-stream':'application/json'}:{}),...extra},body:body===undefined?undefined:raw?body:JSON.stringify(body)});const set=response.headers.get('set-cookie');if(set)cookie=set.split(';')[0];if(response.ok&&['/api/boxes','/api/join'].includes(path))box=(await response.clone().json()).box.id;return response;},get cookie(){return cookie;},get box(){return box;}};}
-  return {dir,device,get base(){return base;},async restart(){await stop();await start();}};
+  return {dir,device,get base(){return base;},delayNext(method,path){return new Promise(ready=>{delayed={method,path:'/upload'+path,ready};});},async restart(){await stop();await start();}};
 }
 
 test('空投码跨设备传输、同名中文文件、隔离、附件下载和手动删除',async t=>{
@@ -124,4 +132,19 @@ test('其他标签页切换 Cookie 后，旧页面不能把文件传错箱或删
   assert.equal((await a.call('/api/box','DELETE',undefined,changed)).status,409);
   assert.equal((await a.call('/api/logout','POST',{},changed)).status,409);
   assert.equal((await b.call('/api/state')).status,200);assert.equal((await(await b.call('/api/state')).json()).files.length,0);
+});
+
+for(const [path,method] of [['/api/box','DELETE'],['/api/logout','POST']])test('迟到的'+path+'响应不能退出后来创建的新箱',async t=>{
+  const f=await fixture(t);const a=f.device();await a.call('/api/boxes','POST',{});
+  const oldCookie=a.cookie,oldBox=a.box;
+  const waiting=f.delayNext(method,path);
+  const pending=a.call(path,method,method==='POST'?{}:undefined);
+  const release=await waiting;t.after(release);
+  assert.equal((await a.call('/api/state', 'GET',undefined,{Cookie:oldCookie,'X-Airdrop-Box':oldBox})).status,401);
+  if(method==='DELETE')await a.call('/api/logout','POST',{});
+  await a.call('/api/boxes','POST',{});
+  assert.equal((await a.call('/api/state')).status,200);
+  release();const response=await pending;assert.equal(response.status,200);
+  assert.equal((await a.call('/api/state')).status,200,'旧响应到达后，新箱仍保持连接');
+  assert.equal(response.headers.get('set-cookie'),null);
 });

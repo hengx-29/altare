@@ -37,7 +37,8 @@ export async function openAirdrop({dataDir,now=Date.now,publicOrigin,options={}}
         if(!['GET','HEAD'].includes(method))origin(req);
         if(path==='/api/boxes'&&method==='POST'){limit(req,'create',options.creationLimit??20);await json(req);const {id,code}=await store.createBox();login(req,res,id);send(req,res,201,{...store.state(id),code});return true;}
         if(path==='/api/join'&&method==='POST'){limit(req,'join',options.attemptLimit??20);const {code}=await json(req);const id=store.join(typeof code==='string'?code.replace(/\s/g,''):code);login(req,res,id);send(req,res,200,store.state(id));return true;}
-        if(path==='/api/logout'&&method==='POST'){if(sessions.has(cookie(req)))requireBox(req,true);sessions.delete(cookie(req));setCookie(req,res,'');send(req,res,200,{ok:true});return true;}
+        // 撤销服务端会话即可；迟到的退出响应不能清除后来登录的新 Cookie。
+        if(path==='/api/logout'&&method==='POST'){if(sessions.has(cookie(req)))requireBox(req,true);sessions.delete(cookie(req));send(req,res,200,{ok:true});return true;}
         if(path==='/api/state'&&['GET','HEAD'].includes(method)){send(req,res,200,store.state(requireBox(req)));return true;}
         if(path==='/api/files'&&method==='POST'){
           const box=requireBox(req,true);if(req.headers['content-type']?.split(';')[0]!=='application/octet-stream')reject('请通过文件选择器上传',415);
@@ -50,7 +51,7 @@ export async function openAirdrop({dataDir,now=Date.now,publicOrigin,options={}}
           const file=store.file(box,id);let handle;
           try{handle=await open(file.path,'r');res.setHeader('Content-Disposition',"attachment; filename=\"download\"; filename*=UTF-8''"+encodeURIComponent(file.name).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16)));res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':file.size});if(method==='HEAD')res.end();else await pipeline(handle.createReadStream({autoClose:false}),res);}catch(error){if(error.code==='ENOENT')reject('文件不存在或已删除',404);throw error;}finally{await handle?.close();}return true;
         }
-        if(path==='/api/box'&&method==='DELETE'){const box=requireBox(req,true);await store.removeBox(box);for(const[k,s]of sessions)if(s.box===box)sessions.delete(k);setCookie(req,res,'');send(req,res,200,{ok:true});return true;}
+        if(path==='/api/box'&&method==='DELETE'){const box=requireBox(req,true);await store.removeBox(box);for(const[k,s]of sessions)if(s.box===box)sessions.delete(k);send(req,res,200,{ok:true});return true;}
         reject('页面或文件不存在',404);
       }catch(error){req.resume();if(res.headersSent){res.destroy();return true;}if(error.retryAfter)res.setHeader('Retry-After',error.retryAfter);send(req,res,error instanceof AppError?error.status:500,{error:error instanceof AppError?error.message:'文件服务处理失败，请重试'});return true;}
     },

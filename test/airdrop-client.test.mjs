@@ -13,6 +13,12 @@ async function page(){
 }
 const state={box:{id:'one',createdAt:1},files:[{id:'file-1',name:'<img onerror=bad>.txt',size:3,createdAt:1}],limits:{maxFileBytes:10,maxTotalBytes:20,usedBytes:3,maxFiles:500}};
 
+test('脚本不可用时原生加入表单也不会通过网址提交空投码',async()=>{
+  const html=await readFile(new URL('../upload/index.html',import.meta.url),'utf8');
+  const form=html.match(/<form\b[^>]*\bid="join-form"[^>]*>/)?.[0];
+  assert.ok(form);assert.match(form,/\bmethod="post"/i);
+});
+
 test('空投页面创建加入、文件名转义、下载附件链接与确认删除',async()=>{
   const {context,node,requests}=await page();
   context.fetch=async(path,options={})=>{requests.push({path,options});return Response.json(path.endsWith('/boxes')?{...state,code:'12345678'}:state);};
