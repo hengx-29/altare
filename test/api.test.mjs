@@ -196,14 +196,23 @@ test('匿名大厅目录动态更新且不泄漏管理配置，停止游戏不�
   const head=await fetch(url+'/',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
 });
 
-test('文件空投使用独立路由和 Cookie，不占游戏目录或管理员登录',async t=>{
-  const {url,call}=await setup(t,{anonymous:true});
-  assert.equal((await fetch(url+'/upload')).status,200);
-  const response=await fetch(url+'/upload/api/boxes',{method:'POST',headers:{'Content-Type':'application/json','X-Altare':'airdrop'},body:'{}'});
-  assert.equal(response.status,201);const cookie=response.headers.get('set-cookie');assert.match(cookie,/altare_airdrop=/);assert.doesNotMatch(cookie,/altare_session=/);
-  assert.equal((await fetch(url+'/upload/api/state',{headers:{Cookie:cookie.split(';')[0]}})).status,200);
+test('移除文件空投后页面和接口均不可用，管理登录与历史文件保持独立',async t=>{
+  const {url,call,dataDir,restart}=await setup(t,{anonymous:true});
+  const legacy=join(dataDir,'airdrop');await mkdir(join(legacy,'incoming'),{recursive:true});
+  await writeFile(join(legacy,'index.json'),'{legacy-unread');
+  await writeFile(join(legacy,'incoming','keep.part'),'historical upload');
+  await restart();
+  for(const path of ['/upload','/upload/','/upload/app.js','/upload/styles.css','/upload/api/state','/upload/api/files/00000000-0000-0000-0000-000000000000']){
+    const response=await fetch(url+path);assert.equal(response.status,404,path);assert.equal(response.headers.get('set-cookie'),null);
+  }
+  for(const [path,method] of [['boxes','POST'],['join','POST'],['logout','POST'],['files?name=test','POST'],['box','DELETE']]){
+    const response=await fetch(url+'/upload/api/'+path,{method,headers:{'Content-Type':'application/json','X-Altare':'airdrop'},body:method==='POST'?'{}':undefined});
+    assert.equal(response.status,404,path);assert.equal(response.headers.get('set-cookie'),null);
+  }
   assert.equal((await call('/projects')).status,401);
-  const games=(await(await fetch(url+'/_altare/games.json')).json()).games;assert.ok(games.every(g=>!g.href.startsWith('/upload')));
+  assert.equal(await readFile(join(legacy,'index.json'),'utf8'),'{legacy-unread');
+  assert.equal(await readFile(join(legacy,'incoming','keep.part'),'utf8'),'historical upload');
+  const home=await(await fetch(url+'/')).text();assert.doesNotMatch(home,/href=["']\/upload(?:["'/])/);
 });
 
 test('后台样式和脚本各自按文件内容生成版本号，换码不改变资源地址', async (t) => {

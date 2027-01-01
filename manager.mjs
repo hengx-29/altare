@@ -7,11 +7,6 @@ const dataDir = resolve(rootDir, process.env.MANAGER_DATA_DIR || 'data');
 const host = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 const port = process.env.PORT ?? '3000';
 let app;
-function uploadCapacity(name,fallback) {
-  const value=process.env[name]??String(fallback);
-  if (!/^[0-9]+$/.test(value)||!Number.isSafeInteger(Number(value)*1024**2)||Number(value)<=0) throw new Error(name+' 必须是以 MiB 为单位的正整数');
-  return Number(value)*1024**2;
-}
 
 async function shutdown() {
   try { await app?.close(); }
@@ -24,7 +19,6 @@ try {
     rootDir, dataDir, managerPort: Number(port),
     publicOrigin: process.env.MANAGER_PUBLIC_ORIGIN,
     twoFactorSecret: process.env.MANAGER_2FA_SECRET,
-    airdropOptions: {maxFileBytes:uploadCapacity('AIRDROP_MAX_FILE_MB',500),maxTotalBytes:uploadCapacity('AIRDROP_MAX_TOTAL_MB',5120)},
   });
   app.server.listen(Number(port), host);
   await once(app.server, 'listening');

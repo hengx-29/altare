@@ -58,11 +58,6 @@ function isInsidePublic(filePath) {
 
 const server = createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
-  if (publicDir===publicRoot && /^\/upload(?:\/|$)/.test(new URL(request.url,'http://localhost').pathname)) {
-    if (!['GET','HEAD'].includes(request.method)) return sendText(response,405,'Method Not Allowed');
-    if (!['/upload','/upload/'].includes(new URL(request.url,'http://localhost').pathname)) return sendText(response,404,'Not Found');
-    return sendText(response,200,'文件空投需要主服务。请在仓库根目录使用 npm start 启动，再访问 /upload。');
-  }
   const publicAlias = publicDir===publicRoot && request.url.startsWith('/_altare/public/');
   if (publicDir===publicRoot && !publicAlias && request.url.startsWith('/_altare/')) {
     try {
