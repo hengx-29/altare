@@ -14,7 +14,7 @@ async function fixture(t,options={}) {
   const start=async()=>{service=await openAirdrop({dataDir:dir,options});server=createServer(async(req,res)=>{if(!await service.handle(req,res,new URL(req.url,'http://local'))) {res.writeHead(404);res.end();}});server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;};
   const stop=async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));await service.close();};
   await start();t.after(async()=>{await stop();await rm(dir,{recursive:true,force:true});});
-  function device(){let cookie='';return {async call(path='',method='GET',body,extra={}) {const raw=body instanceof Uint8Array || typeof body==='string';const response=await fetch(base+'/upload'+path,{method,headers:{Cookie:cookie,'X-Altare':'airdrop',...(body!==undefined?{'Content-Type':raw?'application/octet-stream':'application/json'}:{}),...extra},body:body===undefined?undefined:raw?body:JSON.stringify(body)});const set=response.headers.get('set-cookie');if(set)cookie=set.split(';')[0];return response;},get cookie(){return cookie;}};}
+  function device(){let cookie='',box='';return {async call(path='',method='GET',body,extra={}) {const raw=body instanceof Uint8Array || typeof body==='string';const response=await fetch(base+'/upload'+path,{method,headers:{Cookie:cookie,'X-Altare':'airdrop',...(box?{'X-Airdrop-Box':box}:{}),...(body!==undefined?{'Content-Type':raw?'application/octet-stream':'application/json'}:{}),...extra},body:body===undefined?undefined:raw?body:JSON.stringify(body)});const set=response.headers.get('set-cookie');if(set)cookie=set.split(';')[0];if(response.ok&&['/api/boxes','/api/join'].includes(path))box=(await response.clone().json()).box.id;return response;},get cookie(){return cookie;},get box(){return box;}};}
   return {dir,device,get base(){return base;},async restart(){await stop();await start();}};
 }
 
@@ -68,7 +68,7 @@ test('实际字节限额、全站容量、并发预留及失败后配额释放',
 
 test('流式上传中断清理临时文件，上传期间不能删除箱',async t=>{
   const f=await fixture(t,{maxFileBytes:20,maxTotalBytes:20});const a=f.device();await a.call('/api/boxes','POST',{});
-  const req=request(f.base+'/upload/api/files?name=partial',{method:'POST',headers:{Cookie:a.cookie,'X-Altare':'airdrop','Content-Type':'application/octet-stream'}});req.on('error',()=>{});req.write('123');
+  const req=request(f.base+'/upload/api/files?name=partial',{method:'POST',headers:{Cookie:a.cookie,'X-Altare':'airdrop','X-Airdrop-Box':a.box,'Content-Type':'application/octet-stream'}});req.on('error',()=>{});req.write('123');
   for(let i=0;i<100;i++){if((await readdir(join(f.dir,'airdrop','incoming'))).length)break;await new Promise(r=>setTimeout(r,5));}
   assert.equal((await a.call('/api/box','DELETE')).status,409);req.destroy();
   for(let i=0;i<100;i++){if(!(await readdir(join(f.dir,'airdrop','incoming'))).length)break;await new Promise(r=>setTimeout(r,5));}
@@ -115,4 +115,13 @@ test('删除箱从请求开始隔离新上传，箱数和文件数限额可释�
   const settled=await Promise.allSettled([removing,uploading]);
   assert.equal(settled[0].status,'fulfilled');assert.equal(settled[1].status,'rejected');
   assert.equal(store.exists(box.id),false);assert.ok((await store.createBox()).id);
+});
+
+test('其他标签页切换 Cookie 后，旧页面不能把文件传错箱或删除新箱',async t=>{
+  const f=await fixture(t);const a=f.device(),b=f.device();await a.call('/api/boxes','POST',{});await b.call('/api/boxes','POST',{});
+  const changed={Cookie:b.cookie};
+  assert.equal((await a.call('/api/files?name=wrong','POST','secret',changed)).status,409);
+  assert.equal((await a.call('/api/box','DELETE',undefined,changed)).status,409);
+  assert.equal((await a.call('/api/logout','POST',{},changed)).status,409);
+  assert.equal((await b.call('/api/state')).status,200);assert.equal((await(await b.call('/api/state')).json()).files.length,0);
 });

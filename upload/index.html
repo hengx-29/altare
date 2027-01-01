@@ -1,1 +1,23 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文件空投 · Altare</title></head><body><main><h1>文件空投</h1><p>手机与电脑，凭同一空投码传文件。</p></main></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d18"><meta name="referrer" content="no-referrer"><title>文件空投 · Altare</title><link rel="stylesheet" href="/upload/styles.css"><script defer src="/upload/app.js"></script></head>
+<body>
+  <header class="topbar"><a class="brand" href="/">A<span>ALTARE</span></a><a class="back" href="/">返回游戏大厅 <span aria-hidden="true">↗</span></a></header>
+  <main>
+    <div class="page-heading"><p class="eyebrow">ALTARE / AIRDROP</p><h1>文件，轻松送达<span class="dot">.</span></h1><p>手机与电脑，用同一空投码传文件。</p></div>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <section id="entry" class="entry-grid" aria-label="进入文件空投">
+      <article class="panel create-panel"><div class="panel-icon" aria-hidden="true">↥</div><span class="eyebrow">01 / SEND</span><h2>创建空投箱</h2><p>放入文件，把空投码告诉另一台设备。</p><button id="create" class="primary" type="button">创建空投箱 <span aria-hidden="true">→</span></button></article>
+      <article class="panel join-panel"><div class="panel-icon outline" aria-hidden="true">↧</div><span class="eyebrow">02 / CONNECT</span><h2>已有空投码</h2><form id="join-form"><label for="join-code">输入 8 位数字</label><input id="join-code" name="code" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9 ]{8,12}" maxlength="12" placeholder="0000 0000" required><button id="join" class="secondary" type="submit">进入空投箱 <span aria-hidden="true">→</span></button></form></article>
+    </section>
+    <section id="workspace" hidden aria-label="我的空投箱">
+      <div class="box-toolbar"><div><span class="eyebrow">空投码</span><div class="code-row"><strong id="code">已连接</strong><button id="copy" class="small-btn" type="button">复制</button></div></div><div class="toolbar-actions"><button id="refresh" class="small-btn" type="button">刷新</button><button id="leave" class="small-btn" type="button">离开</button></div></div>
+      <div class="workspace-grid">
+        <section class="panel upload-panel"><label id="drop-zone" class="drop-zone" for="file-input" tabindex="0" role="button"><span class="upload-mark" aria-hidden="true">↥</span><strong>把文件放到这里</strong><span>或点击选择文件</span><input id="file-input" class="sr-only" type="file" multiple></label><p id="limits" class="muted"></p><div class="queue-heading"><h2>传输进度</h2><button id="cancel-upload" class="small-btn" type="button" hidden>取消上传</button></div><ol id="queue" class="queue"><li class="queue-empty">等待选择文件</li></ol></section>
+        <section class="panel files-panel"><div class="section-heading"><div><span class="eyebrow">YOUR FILES</span><h2>空投文件 <span id="file-count">0</span></h2></div><span id="usage" class="muted"></span></div><div id="files" class="files" aria-live="polite"></div><div class="box-footer"><p>文件不会自动删除，同码设备均可管理。</p><button id="delete-box" class="danger-text" type="button">删除空投箱</button></div></section>
+      </div>
+    </section>
+    <footer class="page-footer"><span><i aria-hidden="true"></i> 同码互通 · 下载后保留</span><p>文件保存在服务器；跨重新部署保留需要平台启用持久存储。</p></footer>
+    <noscript><p class="notice">请启用 JavaScript 使用文件空投。</p></noscript>
+  </main>
+</body></html>

@@ -15,6 +15,7 @@ test('公开目录只含游戏展示字段，排除手工服务，路径来自�
   assert.equal(games[0].name,'<游戏>');
   assert.doesNotMatch(JSON.stringify(games),/secret|9999|evil|private|internal/);
   assert.equal(publicGames([{id:'reserved',name:'x',publicTitle:'x',cwd:'public/_altare',status:'stopped'}])[0].href,'/p/reserved/');
+  assert.equal(publicGames([{id:'upload-game',name:'x',publicTitle:'x',cwd:'public/upload',status:'stopped'}])[0].href,'/p/upload-game/');
 });
 
 test('静态目录动态发现新增与删除游戏，隐藏目录和嵌套目录不出现',async t=>{
@@ -45,6 +46,8 @@ test('独立静态服务的大厅资源和游戏目录可用，游戏独立启�
   await mkdir(join(root,'public','_altare'));
   await writeFile(join(root,'public','_altare','index.html'),'<title>保留名称游戏</title>');
   await writeFile(join(root,'public','_altare','asset.txt'),'game asset');
+  await mkdir(join(root,'public','upload'));
+  await writeFile(join(root,'public','upload','index.html'),'<title>同名上传游戏</title>');
   child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','pipe'],windowsHide:true});
   const base=await new Promise((done,fail)=>{let out='';child.stdout.on('data',b=>{out+=b;const m=out.match(/http:[/][/]127[.]0[.]0[.]1:[0-9]+/);if(m)done(m[0]);});child.once('error',fail);child.once('exit',()=>fail(Error('服务提前结束')));});
   assert.match(await(await fetch(base+'/')).text(),/Altare.*游戏大厅/);
@@ -54,6 +57,9 @@ test('独立静态服务的大厅资源和游戏目录可用，游戏独立启�
   assert.equal(await(await fetch(base+reserved.href)).text(),'<title>保留名称游戏</title>');
   assert.equal(await(await fetch(base+reserved.href+'asset.txt')).text(),'game asset');
   assert.equal((await fetch(base+reserved.href+'%2eenv')).status,403);
+  const uploaded=games.games.find(g=>g.name==='同名上传游戏');assert.ok(uploaded.href.startsWith('/_altare/public/'));
+  assert.equal(await(await fetch(base+uploaded.href)).text(),'<title>同名上传游戏</title>');
+  assert.match(await(await fetch(base+'/upload')).text(),/npm start/);
   for(const path of ['/_altare/app.js','/_altare/styles.css','/_altare/catalog.js','/_altare/covers/generic.svg'])assert.equal((await fetch(base+path)).status,200,path);
   assert.equal((await fetch(base+'/_altare/games.json',{method:'POST'})).status,405);
   assert.equal((await fetch(base+'/_altare/http.mjs')).status,404);
