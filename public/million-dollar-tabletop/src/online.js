@@ -68,13 +68,16 @@ function receive(next, { silent = false } = {}) {
   )
     return;
   if (snapshot?.game && next.game && snapshot.code === next.code) {
-    ui.feedback = silent ? null : actionFeedback(snapshot.game,next.game);
-    ui.delta = {};
-    next.game.players.forEach((p, i) => {
-      const before = snapshot.game.players[i]?.money;
-      if (before !== undefined && p.money !== before)
-        ui.delta[i] = p.money - before;
-    });
+    // 操作响应与实时推送可能携带同一版本，重复送达不清除当前动作。
+    if (next.revision !== snapshot.revision) {
+      ui.feedback = silent ? null : actionFeedback(snapshot.game,next.game);
+      ui.delta = {};
+      next.game.players.forEach((p, i) => {
+        const before = snapshot.game.players[i]?.money;
+        if (before !== undefined && p.money !== before)
+          ui.delta[i] = p.money - before;
+      });
+    }
   } else {ui.feedback = null;ui.delta = {};}
   if (
     snapshot?.game?.phase !== next.game?.phase ||

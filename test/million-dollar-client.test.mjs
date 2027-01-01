@@ -95,6 +95,28 @@ test('自动重建实时连接时第一份快照静默，之后的新动作正�
   assert.equal(soundEvents[0].after.revision,3);
 });
 
+test('同一动作的响应和实时重复快照保留动作提示及金额高亮', async () => {
+  const {context}=await page('https://games.example/million-dollar-tabletop/');
+  const game=playerView(createDemo(6).game,4);
+  context.next={code:'123456',revision:1,self:4,game,offers:[]};
+  runInNewContext('mode="room"; snapshot=next; ui.connected=true;',context);
+  const changed={...context.next,revision:2,game:{...game,
+    players:game.players.map((p,i)=>i===0?{...p,money:p.money-2,committed:true}:p),
+    log:[...game.log,{id:(game.log.at(-1)?.id||0)+1,text:'玩家完成派遣',player:0,amount:-2}],
+  }};
+  context.receive(changed);
+  assert.equal(runInNewContext('ui.feedback.text',context),'玩家完成派遣');
+  assert.equal(runInNewContext('ui.delta[0]',context),-2);
+  for(const options of [{},{silent:true}]){
+    context.receive(structuredClone(changed),options);
+    assert.equal(runInNewContext('ui.feedback.text',context),'玩家完成派遣');
+    assert.equal(runInNewContext('ui.delta[0]',context),-2);
+  }
+  context.receive({...changed,revision:3});
+  assert.equal(runInNewContext('ui.feedback.text',context),'');
+  assert.equal(runInNewContext('Object.keys(ui.delta).length',context),0);
+});
+
 test('邀请链接使用玩家当前访问的域名与项目路径，不泄露内部服务地址', async () => {
   const { context, nodes } = await page('https://games.example/million-dollar-tabletop/play.html');
   runInNewContext('snapshot = { code: "123456" }; invite();', context);
