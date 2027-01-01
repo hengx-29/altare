@@ -1,4 +1,4 @@
-import { ROLES } from "./data.js";
+import { ROLES, PHASES } from "./data.js";
 export const esc = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -8,6 +8,11 @@ export const esc = (value) =>
       ],
   );
 export const cash = (n) => (n * 100).toLocaleString("zh-CN");
+// 两个客户端共用阅读顺序；桌面左右、手机上下由样式排布。
+export function tableLayout({mode, round, index, player, board, message, operations}) {
+  const steps = PHASES.map((phase,i) => `<li data-step="${i+1}" class="${i === index ? "active" : i < index ? "done" : ""}"${i === index ? ' aria-current="step"' : ""}><b>${i+1}</b><span>${phase.name}</span></li>`).join("");
+  return `<main class="play-screen table-layout ${mode}-screen"><section class="round-steps" data-region="steps" aria-label="对局步骤"><ol>${steps}</ol><span class="round-label">第 ${round} / 5 轮</span></section><section class="table-dock player-strip" data-region="player" aria-label="资产与手牌">${player}</section><div class="stage-layout"><section class="table-column" data-region="table" aria-label="公开牌桌">${board}</section><aside class="action-column" data-region="message" aria-label="消息">${message}</aside><footer class="operation-panel" data-region="operations" aria-label="当前操作">${operations}</footer></div></main>`;
+}
 const paths = {
   more: "M4 11h2v2H4zM11 11h2v2h-2zM18 11h2v2h-2z",
   expand: "M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5",

@@ -117,6 +117,26 @@ test('同一动作的响应和实时重复快照保留动作提示及金额高�
   assert.equal(runInNewContext('Object.keys(ui.delta).length',context),0);
 });
 
+test('首页设置可查看版本和规则，不启动演示；对局消息能展开当前任务',async()=>{
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
+  await handlers.click({target:{closest:selector=>selector==='[data-do]'?{dataset:{do:'more'}}:null}});
+  assert.equal(nodes['#online-modal'].open,true);
+  assert.match(nodes['#online-modal'].innerHTML,/data-do="release"/);
+  assert.match(nodes['#online-modal'].innerHTML,/data-do="help"/);
+  assert.match(nodes['#online-modal'].innerHTML,/data-audio="open"/);
+  assert.equal(runInNewContext('mode',context),'home');
+  await handlers.click({target:{closest:selector=>selector==='[data-do]'?{dataset:{do:'release'}}:null}});
+  assert.match(nodes['#online-modal'].innerHTML,new RegExp('v'+RELEASE.version));
+  context.next={code:'123456',revision:1,self:4,host:4,game:playerView(createDemo(6).game,4),offers:[]};
+  runInNewContext('closeModal(); mode="room"; snapshot=next; ui.connected=true;',context);
+  await handlers.click({target:{closest:selector=>selector==='[data-do]'?{dataset:{do:'event-detail'}}:null}});
+  assert.match(nodes['#online-modal'].innerHTML,/选择手牌/);
+  assert.match(nodes['#online-modal'].innerHTML,/秘密派遣/);
+  context.receive({...context.next,revision:2,game:{...context.next.game,ruling:{message:'请先确认保证金不足时的本桌处理'}}});
+  await handlers.click({target:{closest:selector=>selector==='[data-do]'?{dataset:{do:'event-detail'}}:null}});
+  assert.match(nodes['#online-modal'].innerHTML,/保证金不足/);
+});
+
 test('邀请链接使用玩家当前访问的域名与项目路径，不泄露内部服务地址', async () => {
   const { context, nodes } = await page('https://games.example/million-dollar-tabletop/play.html');
   runInNewContext('snapshot = { code: "123456" }; invite();', context);

@@ -3,8 +3,49 @@ import test from "node:test";
 import { actionOwners, turnInfo, roundRecap, demoDelay } from "../public/million-dollar-tabletop/src/experience.js";
 import { createDemo, stepDemo } from "../public/million-dollar-tabletop/src/demo.js";
 import { playerView } from "../public/million-dollar-tabletop/src/player-view.js";
-import { tableView, header } from "../public/million-dollar-tabletop/src/online-view.js";
+import { tableView, header, homeView, moreView } from "../public/million-dollar-tabletop/src/online-view.js";
 import * as experience from "../public/million-dollar-tabletop/src/experience.js";
+
+test("四步完整显示，资产手牌在牌桌前，消息与操作分别在牌桌后",()=>{
+  const s=playerView(createDemo(6).game,4);
+  for(const demo of [false,true]){
+    const page=tableView({game:s,self:4,host:4,offers:[],code:demo?'DEMO':'123456'},{demo,playing:false,selected:[],delta:{}});
+    let previous=-1;
+    for(const region of ['steps','player','table','message','operations']){
+      const position=page.indexOf('data-region="'+region+'"');
+      assert.ok(position>previous,region+' 应按阅读顺序出现');previous=position;
+    }
+    const steps=page.slice(page.indexOf('data-region="steps"'),page.indexOf('data-region="player"'));
+    for(const [i,name] of ['谋划','谈判','抢劫','分赃'].entries()){
+      assert.match(steps,new RegExp('data-step="'+(i+1)+'"'));
+      assert.ok(steps.includes(name));
+    }
+    assert.equal((steps.match(/aria-current="step"/g)||[]).length,1);
+    const personal=page.slice(page.indexOf('data-region="player"'),page.indexOf('data-region="table"'));
+    assert.match(personal,/1,000万/);assert.match(personal,/data-do="hand"/);
+    const operations=page.slice(page.indexOf('data-region="operations"'));
+    assert.match(operations,demo?/data-do="step-demo"/:/data-do="hand"/);
+  }
+});
+
+test("标题栏功能带图标和短字，首页简介简短且保留三种入口",()=>{
+  const head=header('home',false);
+  assert.doesNotMatch(head,/version-badge|brand-en|header-caption/);
+  for(const label of ['演示','单机','设置']) assert.match(head,new RegExp('</svg><span>'+label+'</span>'));
+  const saved=globalThis.location;globalThis.location={search:'?room=123456'};
+  try {
+    const page=homeView({addresses:['http://private-host:1234']});
+    assert.match(page,/class="game-intro"/);
+    assert.match(page,/3–9人.*谈判.*虚张声势/);
+    assert.match(page,/5000万/);
+    assert.match(page,/id="create-room"/);assert.match(page,/id="join-room"/);
+    assert.match(page,/id="demo-count"/);assert.match(page,/value="123456"/);
+    assert.doesNotMatch(page,/connection-card|private-host|视频唯一|WATCH THE WHOLE/);
+  } finally {if(saved===undefined)delete globalThis.location;else globalThis.location=saved;}
+  const tools=moreView(null,{home:true});
+  assert.match(tools,/data-do="release"/);assert.match(tools,/data-do="help"/);assert.match(tools,/data-audio="open"/);
+  assert.doesNotMatch(tools,/data-do="standings"|data-do="history"/);
+});
 
 test("退出交易资金提示区分实际付款与退还保证金，仅用公开投影",()=>{
   assert.equal(typeof experience.actionFeedback,"function");
@@ -40,7 +81,7 @@ test("演示动作详情和更多工具可访问，结算主画面显示个人�
   const s=playerView(d.game,0),page=tableView({game:s,self:0,host:0,code:"DEMO",offers:[]},{demo:true,playing:false,selected:[],delta:{},narration:"本轮结算",teaching:true});
   assert.match(page,/class="felt-table /);
   assert.match(page,/data-do="event-detail"/);
-  assert.match(page,/data-do="more"/);
+  assert.match(header('demo',true,s,{playing:false}),/data-do="more"/);
   assert.match(page,/本轮变化/);
   assert.doesNotMatch(page,/class="result-table"/);
 });
@@ -78,11 +119,11 @@ test("演示阶段和金额变化延长停留，快速模式不被拖慢", () =>
   assert.equal(demoDelay(before,same,50),50);
 });
 
-test("牌桌主画面为单行头部和固定底栏，选牌主操作可以直接展开", () => {
+test("牌桌主画面有独立个人栏和操作区域，选牌主操作可以直接展开", () => {
   const s=playerView(createDemo(6).game,4);
   const page=tableView({game:s,self:4,host:4,offers:[],code:"123456"},{selected:[],delta:{}});
-  assert.match(header("room",true,s),/v2.2/);
-  assert.match(page,/class="table-dock"/);
+  assert.match(header("room",true,s),/data-do="more"/);
+  assert.match(page,/data-region="player"/);
   assert.doesNotMatch(page,/class="session-bar"|class="live-strip"/);
   assert.match(page,/data-do="hand"[^>]*>选择手牌/);
   const selected=tableView({game:s,self:4,host:4,offers:[],code:"123456"},{selected:["thief"],delta:{}});

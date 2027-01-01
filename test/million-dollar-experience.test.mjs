@@ -44,13 +44,13 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
     assert.equal((html.match(/class="seat /g) ?? []).length, count);
     assert.equal((html.match(/class="action-column"/g) ?? []).length, 1);
     assert.match(html, /aria-label="当前操作"/);
-    assert.match(html, /data-do="more"/);
+    assert.match(header('room',true,projected), /data-do="more"/);
     assert.match(moreView(snapshot,{demo:false}), /data-do="history"/);
     assert.doesNotMatch(html, /undefined|NaN/);
     const demoHtml = tableView(snapshot, { demo: true, playing: true, step: demo.step, narration: demo.narration, selected: [], delta: {} });
     assert.match(demoHtml, /class="demo-event"/);
     assert.match(demoHtml, /data-do="hand"/);
-    assert.match(demoHtml, /data-do="more"/);
+    assert.match(header('demo',true,projected,{playing:true}), /data-do="more"/);
     assert.match(moreView(snapshot,{demo:true}), /data-do="demo-settings"/);
     assert.doesNotMatch(demoHtml, /class="hand-cards"|class="result-table"|id="demo-speed"|id="demo-perspective"/);
     assert.match(handView(snapshot, { demo: true, selected: [] }), /class="hand-cards"/);
@@ -73,6 +73,27 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
   for (const phase of ['plan','declarations','negotiation','vote','heist','payout','summary','gameover']) assert.ok(seen.has(phase),phase);
 });
 
+test('单机与同屏也按五层阅读顺序，交接时个人栏不显示上位玩家信息',()=>{
+  const {context,nodes}=soloPage();
+  const assertOrder=html=>{
+    let previous=-1;
+    for(const region of ['steps','player','table','message','operations']){
+      const position=html.indexOf('data-region="'+region+'"');
+      assert.ok(position>previous,region);previous=position;
+    }
+  };
+  assertOrder(nodes['#app'].innerHTML);
+  const head=nodes['#app'].innerHTML.split('</header>')[0];
+  assert.ok(head.includes("<span>更多</span>"));
+  assert.doesNotMatch(head,/version-badge|brand-en/);
+  runInNewContext('config.mode="hotseat"; ui.viewer=-1; render();',context);
+  const html=nodes['#app'].innerHTML;
+  assertOrder(html);
+  const personal=html.slice(html.indexOf('data-region="player"'),html.indexOf('data-region="table"'));
+  assert.match(personal,/私密交接中/);
+  assert.doesNotMatch(personal,/data-action="hand"|1,000万|小美/);
+});
+
 test('单机手牌展开后选牌保留，私密交接关闭已展开的手牌', () => {
   const { context, nodes } = soloPage();
   runInNewContext('config.tutorial = false; config.mode = "solo"; config.human = 4; ui.busy = false; ui.selected = ["thief"]; openHand(); render();', context);
@@ -93,7 +114,7 @@ test('两个入口均加载共享视口样式与声音控制，私密交接仍�
     assert.match(html,/src\/experience.css/);
     assert.match(html,/id="audio-caption"/);
   }
-  assert.match(header('room', true), /data-audio="open"/);
+  assert.match(header('room', true), /data-do="more"/);
   const { context, nodes } = soloPage();
   runInNewContext('config.mode = "hotseat"; ui.viewer = -1; render();',context);
   assert.equal(nodes['#handoff'].open,true);

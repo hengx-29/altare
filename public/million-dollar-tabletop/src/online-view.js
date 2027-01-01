@@ -1,6 +1,6 @@
 import { RELEASE } from "./release.js";
 import { actionOwners, turnInfo, roundRecap, phaseLesson, PHASE_NAMES } from "./experience.js";
-import { ROLES, ROLE_ORDER, PHASES } from "./data.js";
+import { ROLES, ROLE_ORDER } from "./data.js";
 import {
   esc,
   cash,
@@ -9,6 +9,7 @@ import {
   lootCard,
   cashStack,
   emptyCard,
+  tableLayout,
 } from "./ui.js";
 
 const iconButton = (act, glyph, label, disabled = false) =>
@@ -24,12 +25,12 @@ export const phaseIndex = (s) =>
         ? 2
         : 3;
 export function header(mode, connected, s = null, u = {}) {
-  const stage = s ? `<div class="table-status"><span class="table-round">第 ${s.round} / 5 轮</span><div class="compact-phases">${PHASES.map((p,i) => `<span class="${i === phaseIndex(s) ? "active" : ""}">${p.name}</span>`).join("")}</div></div>` : '<span class="header-caption">邀好友入座，或先看一场演示</span>';
-  const nav = s ? `${mode === "demo" ? iconButton("toggle-demo",u.playing ? "pause" : "play",u.playing ? "暂停演示" : "继续演示",s.phase === "gameover") : ""}${iconButton("more","more","更多功能")}` : `${iconButton("home", "home", "联机大厅")}${iconButton("start-demo", "play", "开始新的自动演示")}<a class="icon-btn" href="./index.html" aria-label="单机练习" title="单机练习">${icon("cards",18)}</a><button class="icon-btn" data-audio="open" aria-label="声音设置" title="声音设置">${icon("sound",18)}</button>${iconButton("help", "book", "玩法与连接")}`;
-  return `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><div class="brand-emblem">♠</div><div><div class="brand-name">百万美金</div><span class="brand-en">MILLIONS OF DOLLARS</span></div></a><button class="version-badge" data-do="release" aria-label="版本 ${RELEASE.version} 与更新说明">v${RELEASE.version}</button>${stage}<nav class="top-nav" aria-label="主要功能">${nav}</nav><span class="connection-light ${connected ? "connected" : ""}" title="${mode === "demo" ? "本地演示" : connected ? "已连接" : "大厅"}"></span></header>`;
+  const navButton = (action,glyph,label,disabled=false) => btn(action,icon(glyph,16)+`<span>${label}</span>`,disabled,"nav-btn",`aria-label="${label}"`);
+  const nav = s ? `${mode === "demo" ? navButton("toggle-demo",u.playing ? "pause" : "play",u.playing ? "暂停" : "继续",s.phase === "gameover") : ""}${navButton("more","more","更多")}` : mode === "room" ? `${navButton("invite","users","邀请")}${navButton("more","settings","设置")}` : `${navButton("start-demo","play","演示")}<a class="nav-btn" href="./index.html" aria-label="单机练习">${icon("cards",16)}<span>单机</span></a>${navButton("more","settings","设置")}`;
+  return `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><span class="brand-name">百万美金</span></a><nav class="top-nav" aria-label="主要功能">${nav}</nav><span class="connection-light ${connected ? "connected" : ""}" title="${mode === "demo" ? "本地演示" : connected ? "已连接" : "大厅"}"></span></header>`;
 }
-export function homeView(info) {
-  return `<main class="app-shell online-shell"><div class="intro"><div><div class="eyebrow">A SEAT AT THE TABLE</div><h1>朋友入座，好戏开场。</h1><p class="intro-caption">一人一屏，底牌归自己。让谈判决定谁能分到这一票。</p></div><span class="session-tag">${icon("users", 14)} 3–9 人 · 第一人称对战</span></div><section class="entry-layout"><article class="demo-entry"><div class="eyebrow">WATCH THE WHOLE JOB</div><h2>不用出手，<br>先看一场完整的局。</h2><p>从秘密派遣到最后分赃，自动走完整场对局。<br>六人模式第一轮逐项复现参考视频。</p><div class="entry-cards">${["thief", "driver", "technician"].map((r) => roleCard(r)).join("")}</div><div class="entry-bottom"><label class="field"><span>演示人数</span><select id="demo-count">${[3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}" ${n === 6 ? "selected" : ""}>${n}人${n === 3 ? " · 每人双角色" : ""}</option>`).join("")}</select></label>${btn("start-demo", "一键自动演示 " + icon("play", 14))}</div></article><div class="room-forms"><form id="create-room" class="entry-form"><div class="section-label">01 · CREATE A ROOM</div><h2>我来开桌</h2><p>朋友打开同一个游戏地址，用房间码入座。</p><label class="field"><span>你的名字</span><input name="name" maxlength="12" placeholder="给自己起个牌桌名字" required autocomplete="nickname"></label><button class="primary-btn" type="submit">创建联机房间 ${icon("plus", 14)}</button></form><form id="join-room" class="entry-form"><div class="section-label">02 · JOIN YOUR FRIENDS</div><h2>朋友在等我</h2><div class="modal-grid"><label class="field"><span>你的名字</span><input name="name" maxlength="12" required placeholder="你的名字" autocomplete="nickname"></label><label class="field"><span>六位房间码</span><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" value="${esc(new URLSearchParams(location.search).get("room") || "")}"></label></div><button class="secondary-btn" type="submit">加入房间 ${icon("arrow", 14)}</button></form></div></section><div class="connection-card"><div>${icon("info", 17)}<b>朋友打开下方游戏地址，再输入房间码。</b></div><p>${info?.addresses?.length ? info.addresses.map((url) => `<code>${esc(url)}</code>`).join(" ") : "使用当前游戏地址邀请朋友。本机跨设备游玩时，请使用朋友能够访问的局域网地址。"}</p><small>默认牌堆仍为视频唯一确认牌重复5份。真人对局遇到未明确规则会暂停，由房主记录裁定。不会自动把演示约定当成原版规则。</small></div></main>`;
+export function homeView() {
+  return `<main class="app-shell online-shell"><section class="game-summary" aria-label="桌游简介"><h1>谈判、伪装与分赃</h1><p class="game-intro">一款适合3–9人的谈判与虚张声势桌游。秘密选择角色，通过宣称、交易和投票争取更多赃款。率先达到5000万，或五轮后资产最多者获胜。</p></section><section class="entry-layout"><article class="demo-entry"><h2>自动演示</h2><div class="entry-cards">${["thief", "driver", "technician"].map(r => roleCard(r)).join("")}</div><div class="entry-bottom"><label class="field"><span>人数</span><select id="demo-count">${[3,4,5,6,7,8,9].map(n => `<option value="${n}" ${n === 6 ? "selected" : ""}>${n}人${n === 3 ? " · 双角色" : ""}</option>`).join("")}</select></label>${btn("start-demo",icon("play",14)+" 开始演示")}</div></article><div class="room-forms"><form id="create-room" class="entry-form"><h2>创建房间</h2><label class="field"><span>你的名字</span><input name="name" maxlength="12" placeholder="你的名字" required autocomplete="nickname"></label><button class="primary-btn" type="submit">${icon("plus",14)} 创建</button></form><form id="join-room" class="entry-form"><h2>加入房间</h2><div class="modal-grid"><label class="field"><span>你的名字</span><input name="name" maxlength="12" required placeholder="你的名字" autocomplete="nickname"></label><label class="field"><span>房间码</span><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="六位数字" value="${esc(new URLSearchParams(globalThis.location?.search || "").get("room") || "")}"></label></div><button class="secondary-btn" type="submit">${icon("arrow",14)} 加入</button></form></div></section></main>`;
 }
 export function lobbyView(s) {
   const n = s.members.length,
@@ -132,12 +133,14 @@ export function eventDetailView(s, u) {
   return `<h3>当前动作 · ${PHASE_NAMES[s.phase]}</h3><p>${esc(u.narration || "演示即将开始。")}</p>${u.feedback?.text ? `<p class="cash-feedback">${esc(u.feedback.text)}</p>` : ""}<h3>这一阶段做什么</h3><p>${esc(phaseLesson(s.phase))}</p>${["summary","gameover"].includes(s.phase) ? `<p>${esc(recapText(s))}</p>` : ""}`;
 }
 export function moreView(snapshot, u) {
-  return `<div class="more-tools">${u.demo ? btn("demo-settings",icon("settings")+"演示方式、速度与视角",false,"secondary-btn") : btn("invite",icon("users")+"邀请朋友",false,"secondary-btn")}${btn("standings",icon("chart")+"资产明细",false,"secondary-btn")}${btn("history",icon("clock")+"对局记录",false,"secondary-btn")}<button class="secondary-btn" data-audio="open">${icon("sound")}声音设置</button>${btn("help",icon("book")+"规则与连接",false,"secondary-btn")}<button class="secondary-btn" data-screen="retry">${icon("expand")}全屏横屏</button>${btn("home",icon("home")+"返回大厅",false,"secondary-btn")}</div>`;
+  const common = `<button class="secondary-btn" data-audio="open">${icon("sound")}声音设置</button>${btn("help",icon("book")+"规则与连接",false,"secondary-btn")}${btn("release",icon("info")+"版本 v"+RELEASE.version,false,"secondary-btn")}`;
+  if (u.home) return `<div class="more-tools">${common}</div>`;
+  return `<div class="more-tools">${u.demo ? btn("demo-settings",icon("settings")+"演示设置",false,"secondary-btn") : btn("invite",icon("users")+"邀请朋友",false,"secondary-btn")}${btn("standings",icon("chart")+"资产明细",false,"secondary-btn")}${btn("history",icon("clock")+"对局记录",false,"secondary-btn")}${common}<button class="secondary-btn" data-screen="retry">${icon("expand")}全屏横屏</button>${btn("home",icon("home")+"返回大厅",false,"secondary-btn")}</div>`;
 }
 function demoEvent(s, u) {
   const names = {plan:"秘密派遣",declarations:"宣称身份",negotiation:"自由谈判",vote:"全员表决",heist:"角色行动",payout:"分赃结算",summary:"本轮完成",gameover:"全局结束"};
   const title = s.phase === "gameover" ? `${esc(s.players[s.winner].name)}获胜` : names[s.phase];
-  return `<section class="demo-event"><div class="event-heading"><h2>${title}</h2><span>${u.teaching !== false ? "教学" : "快速"} · 第 ${u.step || 0} 步 · ${u.playing ? "播放中" : "已暂停"}</span></div>${u.lesson ? `<p class="phase-lesson">${esc(u.lesson)}</p>` : ""}<button class="event-copy" data-do="event-detail" aria-label="查看完整动作说明" title="点击查看完整动作说明">${esc(u.feedback?.text || u.narration || "演示即将开始。")}</button>${["summary","gameover"].includes(s.phase) ? `<p class="demo-recap">${esc(recapText(s))}</p>` : ""}<div class="event-context"><span>观看 ${esc(s.players[s.self].name)}</span><b>中央 ${cash(s.pool)}万</b></div></section>`;
+  return `<section class="demo-event"><div class="event-heading"><h2>${title}</h2><span>${u.teaching !== false ? "教学" : "快速"} · 第 ${u.step || 0} 步 · ${u.playing ? "播放中" : "已暂停"}</span></div>${u.lesson ? `<p class="phase-lesson">${esc(u.lesson)}</p>` : ""}<button class="event-copy" data-do="event-detail" aria-label="查看完整动作说明" title="点击查看完整动作说明">${esc(["summary","gameover"].includes(s.phase) ? recapText(s) : u.feedback?.text || u.narration || "演示即将开始。")}</button>${["summary","gameover"].includes(s.phase) ? `<p class="demo-recap">${esc(recapText(s))}</p>` : ""}<div class="event-context"><span>观看 ${esc(s.players[s.self].name)}</span><b>中央 ${cash(s.pool)}万</b></div></section>`;
 }
 export function actionDetails(snapshot, u) {
   const s = snapshot.game,
@@ -146,7 +149,7 @@ export function actionDetails(snapshot, u) {
     can = !u.busy && !snapshot.paused && !u.demo;
   const action = (type, label, condition = true, attrs = "") =>
     btn(type, label, !can || !condition, "primary-btn", attrs);
-  if (u.demo) return demoEvent(s, u);
+  if (u.demo) return demoEvent(s,u);
   if (s.ruling)
     return panel(
       "RULE CHECK · 待确认",
@@ -231,10 +234,13 @@ export function actionDetails(snapshot, u) {
 }
 function actionPanel(snapshot, u) {
   const s = snapshot.game, me = s.players[s.self], can = !u.busy && !snapshot.paused;
-  if (u.demo) return demoEvent(s, u);
+  if (u.demo) return {
+    message: demoEvent(s,u),
+    operations: `<div class="action-bar"><span class="operation-status">${u.teaching !== false ? "教学" : "快速"} · ${u.playing ? "播放中" : "已暂停"}</span><div class="button-row">${btn("step-demo",icon("step",16)+" 单步",u.playing || s.phase === "gameover","secondary-btn")}${btn("demo-settings",icon("settings",16)+" 设置",false,"secondary-btn")}</div></div>`,
+  };
   const info = turnInfo(s, {host:snapshot.host});
   const button = (act,label,enabled = true,kind = "primary-btn") => btn(act,label,!can || !enabled,kind);
-  let title = info.title, body = "", controls = "";
+  let title = info.title, body = "", controls = "", tools = "";
   if (s.ruling) {body = `<p>${esc(s.ruling.message)}</p>`;controls = button("ruling","记录本桌裁定",snapshot.host === s.self);}
   else if (s.phase === "plan") {
     body = `<p>已提交 ${s.players.filter(p => p.committed).length} / ${s.players.length} 人 · 每角色 200 万保证金</p>`;
@@ -244,7 +250,8 @@ function actionPanel(snapshot, u) {
     controls = button("decision",s.declaration.owner === s.self ? "选择宣称" : "查看当前宣称",s.declaration.owner === s.self);
   } else if (s.phase === "negotiation") {
     const count = snapshot.offers.filter(o => o.status === "pending" && o.to === s.self).length;
-    body = `<div class="deal-tools">${iconButton("negotiation","chat",`谈判消息 · 待处理交易 ${count}`)}${count ? `<span class="deal-badge">${count}</span>` : ""}${iconButton("offer","users","提出退出交易",!can)}${iconButton("transfer","arrow","当场转账",!can)}${iconButton("withdraw","close","退出角色",!can || s.myTokens.every(t => t.withdrawn))}</div>${u.feedback?.text ? `<button class="event-copy recent-action" data-do="event-detail" title="查看最近的公开动作">${esc(u.feedback.text)}</button>` : `<p>${count ? `你有 ${count} 笔待处理交易` : "发言、交易与转账从图标打开"}</p>`}`;
+    tools = `<div class="deal-tools">${iconButton("negotiation","chat",`谈判消息 · 待处理交易 ${count}`)}${count ? `<span class="deal-badge">${count}</span>` : ""}${iconButton("offer","users","提出退出交易",!can)}${iconButton("transfer","arrow","当场转账",!can)}${iconButton("withdraw","close","退出角色",!can || s.myTokens.every(t => t.withdrawn))}</div>`;
+    body = `<p>${count ? `待处理交易 ${count} 笔` : "自由谈判中"}</p>`;
     controls = button("propose",s.leader === s.self ? "提议开始抢劫" : "等待首领发起投票",s.leader === s.self);
   } else if (s.phase === "vote") {
     body = `<div class="vote-progress"><b>${Object.values(s.votes).filter(Boolean).length}</b> / ${Math.ceil(s.players.length/2)} 票赞成即可开抢</div>`;
@@ -259,14 +266,16 @@ function actionPanel(snapshot, u) {
   } else {
     const recap = roundRecap(s);
     title = s.phase === "gameover" ? `${esc(s.players[s.winner].name)}获胜` : "这票，分好了";
-    body = `<div class="compact-stats"><span>本轮变化<b>${recap.delta}</b></span><span>当前资产<b>${recap.assets}</b></span></div><p>${s.phase === "gameover" ? "完整排名与记录从底部图标查看" : `下一轮首领：${esc(recap.leader)}`}</p>`;
+    body = `<div class="compact-stats"><span>本轮变化<b>${recap.delta}</b></span><span>当前资产<b>${recap.assets}</b></span></div><p>${s.phase === "gameover" ? "完整排名与记录从“更多”查看" : `下一轮首领：${esc(recap.leader)}`}</p>`;
     controls = s.phase === "gameover" ? button("rematch","返回大厅再开一局",snapshot.host === s.self) : button("next",s.round === 5 ? "揭晓最终赢家" : "开始下一轮",snapshot.host === s.self);
   }
-  return `<section class="current-task"><div class="task-label">${info.mine ? "轮到你行动" : "当前进度"}</div><h2>${title}</h2><p class="next-instruction">${esc(info.next)}</p>${body}</section><div class="action-bar">${controls}</div>`;
+  return {
+    message: `<section class="current-task"><h2>${title}</h2><button class="event-copy next-instruction" data-do="event-detail" aria-label="查看完整消息">${esc(snapshot.paused ? "有玩家离线，等待重连" : s.ruling?.message || (["summary","gameover"].includes(s.phase) ? recapText(s) : u.feedback?.text || info.next))}</button><div class="task-detail">${body}</div></section>`,
+    operations: `<div class="action-bar">${tools}${controls}</div>`,
+  };
 }
 export function tableView(snapshot, u) {
-  const s = snapshot.game, me = s.players[s.self];
-  const incoming = snapshot.offers.filter(o => o.status === "pending" && o.to === s.self).length;
-  const controls = u.demo ? `${iconButton("toggle-demo",u.playing ? "pause" : "play",u.playing ? "暂停演示" : "继续演示",s.phase === "gameover")}${iconButton("step-demo","step","下一步",u.playing || s.phase === "gameover")}` : s.phase === "negotiation" ? `<span class="dock-deals">${iconButton("negotiation","chat",`谈判与交易 · 待处理 ${incoming} 笔`)}${incoming ? `<b class="deal-badge">${incoming}</b>` : ""}</span>` : "";
-  return `<main class="play-screen ${u.demo ? "demo-screen" : "room-screen"}"><div class="stage-layout"><section class="table-column" aria-label="公开牌桌">${renderBoard(s, u.delta || {}, u.feedback)}<div class="table-caption"><span>${snapshot.paused ? "有玩家离线，等待重连" : `${snapshot.code === "DEMO" ? "自动演示" : `房间 ${snapshot.code}`} · ${s.players.length} 人`}</span><span>首领 ${esc(s.players[s.leader].name)} · 5000 万即胜</span></div></section><aside class="action-column" aria-label="当前操作">${actionPanel(snapshot, u)}</aside></div><footer class="table-dock"><div class="dock-player"><span title="${esc(me.name)}">${esc(me.name)}</span><b>${cash(me.money)}万</b></div>${hand(s,u.selected || [])}<div class="dock-tools">${controls}${iconButton("more","more","更多功能")}</div></footer></main>`;
+  const s = snapshot.game, me = s.players[s.self], panel = actionPanel(snapshot,u);
+  const player = `<div class="dock-player"><span title="${esc(me.name)}">${esc(me.name)}</span><b>${cash(me.money)}万</b></div>${hand(s,u.selected || [])}<span class="table-context">${snapshot.code === "DEMO" ? "演示" : `房间 ${snapshot.code}`} · ${s.players.length}人</span>`;
+  return tableLayout({mode:u.demo ? "demo" : "room",round:s.round,index:phaseIndex(s),player,board:renderBoard(s,u.delta || {},u.feedback),message:panel.message,operations:panel.operations});
 }

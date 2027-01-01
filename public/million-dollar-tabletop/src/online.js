@@ -4,7 +4,7 @@ import { ROLES, UNCERTAINTIES, ROLE_ORDER } from "./data.js";
 import { esc, cash, icon } from "./ui.js";
 import { header, homeView, lobbyView, tableView, handView, demoSettings, resultTable, actionDetails, moreView, eventDetailView } from "./online-view.js";
 import { createTableAudio, installAudioControls } from "./audio.js";
-import { teachingDelay, phaseLesson, actionFeedback } from "./experience.js";
+import { teachingDelay, phaseLesson, actionFeedback, turnInfo } from "./experience.js";
 import { RELEASE } from "./release.js";
 import { createMobileScreen } from "./mobile-screen.js";
 
@@ -599,7 +599,7 @@ document.addEventListener("click", async (e) => {
   if (!el || el.disabled) return;
   const action = el.dataset.do;
   if (action === "close") return closeModal();
-  if (action === "release") return openModal("版本与更新", `<p><b>v${RELEASE.version}</b> · ${RELEASE.title}</p><p>牌桌优先布局、手牌抽屉、谈判面板与演示节奏优化。上一发布标签：${RELEASE.previous}。</p><p>需要回退时告诉维护者目标版本即可，Git 标签保存对应代码；重新部署会重建在线房间。</p>`);
+  if (action === "release") return openModal("版本与更新", `<p><b>v${RELEASE.version}</b> · ${RELEASE.title}</p><p>完整四步进度、资产与手牌栏、手机分层布局和简洁首页。上一发布标签：${RELEASE.previous}。</p><p>需要回退时告诉维护者目标版本即可，Git 标签保存对应代码；重新部署会重建在线房间。</p>`);
   if (action === "confirm-action") {
     const pending = ui.pendingAction;
     if (!pending) return;
@@ -616,12 +616,12 @@ document.addEventListener("click", async (e) => {
   if (action === "hand") return openHand();
   if (action === "more") {
     const current = currentTable();
-    if (current) openModal("更多功能",moreView(current,{...ui,demo:mode === "demo"}));
+    openModal(current ? "更多功能" : "设置",moreView(current,{...ui,demo:mode === "demo",home:!current}));
     return;
   }
   if (action === "event-detail") {
     if (mode === "demo") return openModal("完整动作说明",eventDetailView(currentTable().game,{...ui,narration:demo.narration}));
-    if (snapshot?.game) openModal("最近的公开动作",`<p>${esc(ui.feedback?.text || snapshot.game.log.at(-1)?.text || "尚无动作")}</p>`);
+    if (snapshot?.game) openModal("完整消息",`<h3>${esc(turnInfo(snapshot.game,{host:snapshot.host}).title)}</h3><p>${esc(turnInfo(snapshot.game,{host:snapshot.host}).next)}</p><p>${esc(snapshot.game.ruling?.message || phaseLesson(snapshot.game.phase))}</p><p>${esc(ui.feedback?.text || snapshot.game.log.at(-1)?.text || "尚无动作")}</p>${["summary","gameover"].includes(snapshot.game.phase) ? resultTable(snapshot.game) : ""}`);
     return;
   }
   if (action === "negotiation" && snapshot?.game?.phase === "negotiation") return openModal("谈判与待处理交易", actionDetails(snapshot,ui),"negotiation");
