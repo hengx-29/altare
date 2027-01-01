@@ -196,6 +196,16 @@ test('匿名大厅目录动态更新且不泄漏管理配置，停止游戏不�
   const head=await fetch(url+'/',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
 });
 
+test('文件空投使用独立路由和 Cookie，不占游戏目录或管理员登录',async t=>{
+  const {url,call}=await setup(t,{anonymous:true});
+  assert.equal((await fetch(url+'/upload')).status,200);
+  const response=await fetch(url+'/upload/api/boxes',{method:'POST',headers:{'Content-Type':'application/json','X-Altare':'airdrop'},body:'{}'});
+  assert.equal(response.status,201);const cookie=response.headers.get('set-cookie');assert.match(cookie,/altare_airdrop=/);assert.doesNotMatch(cookie,/altare_session=/);
+  assert.equal((await fetch(url+'/upload/api/state',{headers:{Cookie:cookie.split(';')[0]}})).status,200);
+  assert.equal((await call('/projects')).status,401);
+  const games=(await(await fetch(url+'/_altare/games.json')).json()).games;assert.ok(games.every(g=>!g.href.startsWith('/upload')));
+});
+
 test('后台样式和脚本各自按文件内容生成版本号，换码不改变资源地址', async (t) => {
   const { url, advance } = await setup(t, { anonymous: true });
   const html = await (await fetch(url + '/admin')).text();
