@@ -26,7 +26,7 @@ function soloPage() {
     FormData: class { constructor(form) {this.values=form.values;} get(name){return this.values[name];} },
     localStorage: { getItem() { return null; }, setItem() {} },
     document: { querySelector: id => nodes[id], querySelectorAll: () => [], addEventListener(type,handler) {handlers[type]=handler;} },
-    window: { addEventListener() {} }, setTimeout() {}, clearTimeout() {},
+    window: { addEventListener() {} }, location: {assign(href){this.href=href;}}, setTimeout() {}, clearTimeout() {},
     createTableAudio: () => ({ transition() {}, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
   };
   runInNewContext(soloScript, context);
@@ -35,12 +35,20 @@ function soloPage() {
 
 test('单机标题栏有联机，更多中的所有卡片可切换分类并查看详情',()=>{
   const {nodes,handlers}=soloPage();
-  assert.match(nodes['#app'].innerHTML,/play.html[?]panel=online/);
+  assert.match(nodes['#app'].innerHTML,/data-action="multiplayer"/);
   const click=dataset=>handlers.click({target:{closest:()=>({dataset})}});
   click({action:'more'});assert.match(nodes['#modal'].innerHTML,/所有卡片/);
   click({action:'cards',category:'cash'});assert.match(nodes['#modal'].innerHTML,/500万美金/);
   click({action:'card-detail',card:'us-bullion'});assert.match(nodes['#modal'].innerHTML,/1,700万/);
   click({action:'cards',category:'aids'});assert.match(nodes['#modal'].innerHTML,/参与／退出牌/);
+});
+
+test('单机切换联机需确认，取消不导航，确认后进入联机表单',()=>{
+  const {context,handlers}=soloPage();
+  const click=action=>handlers.click({target:{closest:()=>({dataset:{action}})}});
+  click('multiplayer');assert.equal(runInNewContext('ui.pendingAction.action.type',context),'ONLINE');
+  assert.equal(context.location.href,undefined);click('close');assert.equal(context.location.href,undefined);
+  click('multiplayer');click('confirm-action');assert.equal(context.location.href,'./play.html?panel=online');
 });
 
 for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段保留操作，单机与联机模板均可渲染', () => {

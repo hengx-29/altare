@@ -82,6 +82,51 @@ test('创建失败保留表单与输入，成功连接后关闭联机面板',asy
   await handlers.submit({target:form,preventDefault(){}});assert.equal(modal.open,false);assert.equal(runInNewContext('mode',context),'room');
 });
 
+test('演示进入联机先确认，取消恢复原进度，确认仅打开表单',async()=>{
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
+  context.startDemo(6);context.advanceDemo();
+  await clickAction(handlers,'multiplayer');
+  assert.equal(runInNewContext('ui.pendingAction.action.type',context),'ONLINE');
+  assert.equal(runInNewContext('demo.step',context),1);
+  await clickAction(handlers,'close');
+  assert.equal(runInNewContext('ui.playing',context),true);
+  assert.equal(runInNewContext('demo.step',context),1);
+  await clickAction(handlers,'multiplayer');await clickAction(handlers,'confirm-action');
+  assert.match(nodes['#online-modal'].innerHTML,/create-room/);
+  assert.equal(runInNewContext('mode',context),'demo');
+  assert.equal(runInNewContext('ui.playing',context),false);
+  await clickAction(handlers,'close');
+  assert.equal(runInNewContext('ui.playing',context),true);
+  assert.equal(runInNewContext('demo.step',context),1);
+});
+
+test('创建或加入等待期间不能关闭、切换演示或重复提交，结束后释放保护',async()=>{
+  for(const id of ['create-room','join-room']) {
+    const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/?panel=online');
+    let resolveEntry,requests=0;
+    const delayed=new Promise(resolve=>{resolveEntry=resolve;});
+    context.fetch=async input=>{
+      if(String(input).endsWith('/state'))return Response.json({code:'123456',revision:1,self:0,members:[{id:0,name:'玩家'}]});
+      if(String(input).endsWith('/events'))return {ok:true,body:{getReader:()=>({read:async()=>{context.disconnect();return {done:true};}})}};
+      if(String(input).endsWith('/presence'))return Response.json({revision:1});
+      requests++;return delayed;
+    };
+    const form={id,values:{name:'玩家',code:'123456'},matches:()=>true,querySelector:()=>({disabled:false})};
+    const submit=()=>handlers.submit({target:form,preventDefault(){}});
+    const pending=submit();
+    try {
+      assert.equal(requests,1);
+      await clickAction(handlers,'close');assert.equal(nodes['#online-modal'].open,true);
+      let prevented=false;nodes['#online-modal'].listeners.cancel?.({preventDefault(){prevented=true;}});assert.equal(prevented,true);
+      await clickAction(handlers,'start-demo');context.startDemo(6);
+      assert.equal(runInNewContext('mode',context),'home');
+      await clickAction(handlers,'multiplayer');await submit();assert.equal(requests,1);
+    } finally {resolveEntry(Response.json({code:'123456',session:'seat'}));await pending;}
+    assert.equal(runInNewContext('mode',context),'room');assert.equal(nodes['#online-modal'].open,false);
+    context.startDemo(6);assert.equal(runInNewContext('mode',context),'demo');
+  }
+});
+
 for (const prefix of ['/', '/million-dollar-tabletop/', '/p/million-dollar-tabletop/']) {
   test(`联机客户端在 ${prefix} 下向当前项目发送接口请求`, async () => {
     const { context, calls } = await page(`https://games.example${prefix}play.html`);

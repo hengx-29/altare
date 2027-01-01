@@ -26,7 +26,8 @@ let mode = "home",
   demoGeneration = 0,
   streamController = null,
   streamGeneration = 0,
-  pulseTimer = null;
+  pulseTimer = null,
+  roomEntryPending = false;
 const ui = {
   busy: false,
   connected: false,
@@ -205,6 +206,7 @@ function advanceDemo() {
   }
 }
 function startDemo(count) {
+  if (roomEntryPending) return toast("正在连接房间，请稍候。");
   const requested = Number(count || $("#demo-count")?.value || 6);
   const n =
     Number.isInteger(requested) && requested >= 3 && requested <= 9
@@ -300,7 +302,7 @@ async function connect() {
     ui.busy = false;
     render();
     void watch();
-    if (ui.panel === "online") closeModal();
+    if (ui.panel === "online") closeModal(true);
   } catch (e) {
     ui.busy = false;
     ui.error = e.message;
@@ -446,7 +448,8 @@ function finishPanel() {
   }
   render();
 }
-function closeModal() {
+function closeModal(force = false) {
+  if (roomEntryPending && !force) return toast("正在连接房间，请稍候。");
   if (modal.open) modal.close();
   finishPanel();
 }
@@ -463,6 +466,9 @@ function confirmAction(action, description) {
   ui.pendingAction = {action,revision:snapshot?.revision};
 }
 modal.addEventListener("close", finishPanel);
+modal.addEventListener("cancel", event => {
+  if (roomEntryPending) {event.preventDefault();toast("正在连接房间，请稍候。");}
+});
 function help() {
   openModal(
     "玩法、练习边界与连接",
@@ -588,6 +594,7 @@ function exportLog() {
 }
 
 document.addEventListener("click", async (e) => {
+  if (roomEntryPending) return toast("正在连接房间，请稍候。");
   const card = e.target.closest('[data-action="select-role"]');
   if (card && !card.disabled && mode === "room") {
     const r = card.dataset.role;
@@ -607,6 +614,7 @@ document.addEventListener("click", async (e) => {
   if (action === "multiplayer") {
     if (mode === "room" && snapshot) return invite();
     if (mode === "room" && credential) return connect();
+    if (mode === "demo") return confirmAction({type:"ONLINE"},"将离开当前演示进入联机，当前演示进度不会保留。是否继续？");
     return openModal("联机 · 创建或加入",roomForms(),"online");
   }
   if (action === "cards") return openModal("所有卡片",catalogView(el.dataset.category),"cards");
@@ -617,6 +625,7 @@ document.addEventListener("click", async (e) => {
     if (!pending) return;
     ui.pendingAction = null;
     if (pending.action.type === "DEMO") return startDemo(pending.action.count);
+    if (pending.action.type === "ONLINE") return openModal("联机 · 创建或加入",roomForms(),"online");
     if (!snapshot || pending.revision !== snapshot.revision) {
       closeModal();
       return toast("牌桌状态已更新，请重新核对操作。");
@@ -747,11 +756,13 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("submit", async (e) => {
   if (!e.target.matches("form")) return;
   e.preventDefault();
+  if (roomEntryPending) return toast("正在连接房间，请稍候。");
   const form = e.target,
     data = new FormData(form);
   try {
     if (form.id === "create-room" || form.id === "join-room") {
       if (ui.busy) return;
+      roomEntryPending = true;
       ui.busy = true;
       const button = form.querySelector('button[type="submit"]');
       button.disabled = true;
@@ -765,6 +776,7 @@ document.addEventListener("submit", async (e) => {
         saveSeat();
         await connect();
       } finally {
+        roomEntryPending = false;
         ui.busy = false;
         button.disabled = false;
       }

@@ -189,7 +189,10 @@ test('匿名大厅目录动态更新且不泄漏管理配置，停止游戏不�
   await rm(join(publicDir,'new-game','index.html'));assert.equal((await list()).length,2);
   assert.equal((await fetch(url+'/_altare/games.json',{method:'POST'})).status,405);
   assert.equal((await fetch(url+'/_altare/http.mjs')).status,404);
-  assert.equal((await fetch(url+'/unknown-game/')).status,404);
+  for(const path of ['/unknown-game/','/unknown-game','/unknown-game/index.html','/unknown-game/api/info','/api/info','/favicon.ico']) {
+    assert.equal((await fetch(url+path)).status,404,path);
+    assert.equal((await fetch(url+path,{method:'POST',body:'ignored'})).status,404,path);
+  }
   const head=await fetch(url+'/',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
 });
 
@@ -428,11 +431,12 @@ test('HTTP 增删改查、默认项目切换、批量失败隔离、代理请求
   assert.equal(batch.succeeded, 1);
   assert.equal(batch.failed, 1);
   assert.match(batch.results[1].error, /不存在/);
-  for (const prefix of ['', '/p/' + project.id]) {
+  for (const prefix of ['/p/' + project.id]) {
     const result = await fetch(url + prefix + '/a?q=1', { method: 'POST', body: 'test' });
     assert.equal(await result.text(), '/a?q=1:test');
   }
-  const cookies = await fetch(url + '/cookies', { headers: { Cookie: 'theme=light; altare_session=example' } });
+  for(const unknown of ['/a','/unknown','/unknown/index.html','/unknown/api/info']) assert.equal((await fetch(url+unknown)).status,404,unknown);
+  const cookies = await fetch(url + '/p/' + project.id + '/cookies', { headers: { Cookie: 'theme=light; altare_session=example' } });
   assert.equal(await cookies.text(), 'theme=light');
   assert.deepEqual(cookies.headers.getSetCookie(), ['theme=dark']);
   const logs = await (await call(path + '/logs')).json();

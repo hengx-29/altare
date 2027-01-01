@@ -58,7 +58,8 @@ function isInsidePublic(filePath) {
 
 const server = createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
-  if (publicDir===publicRoot && request.url.startsWith('/_altare/')) {
+  const publicAlias = publicDir===publicRoot && request.url.startsWith('/_altare/public/');
+  if (publicDir===publicRoot && !publicAlias && request.url.startsWith('/_altare/')) {
     try {
       const {serveHub}=await import('./hub/http.mjs');
       if(await serveHub(request,response,new URL(request.url,'http://localhost'),{rootDir:import.meta.dirname,includeHome:false}))return;
@@ -72,6 +73,7 @@ const server = createServer(async (request, response) => {
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    if (publicAlias) pathname = pathname.slice('/_altare/public'.length);
     if (/[\0\\:*?"<>|]/.test(pathname)) throw new Error('Invalid path');
   } catch {
     return sendText(response, 400, 'Bad Request');

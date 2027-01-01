@@ -581,7 +581,7 @@ function render() {
   void mobileScreen.enter();
   const pub = getPublicView(game), id = viewer(), panel = renderActions();
   const player = `<div class="dock-player"><span>${id >= 0 ? esc(game.players[id].name) : "私密交接中"}</span><b>${id >= 0 ? cash(game.players[id].money)+"万" : "—"}</b></div>${id >= 0 ? renderHandFold() : ""}<span class="table-context">${config.mode === "hotseat" ? "同屏" : "单机"} · ${game.players.length}人</span>`;
-  const head = `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><span class="brand-name">百万美金</span></a><nav class="top-nav" aria-label="主要功能"><a class="nav-btn" href="./play.html?panel=online" aria-label="联机">${icon("users",16)}<span>联机</span></a><button class="nav-btn" data-action="more" aria-label="更多功能">${icon("more",16)}<span>更多</span></button></nav></header>`;
+  const head = `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><span class="brand-name">百万美金</span></a><nav class="top-nav" aria-label="主要功能"><button class="nav-btn" data-action="multiplayer" aria-label="联机">${icon("users",16)}<span>联机</span></button><button class="nav-btn" data-action="more" aria-label="更多功能">${icon("more",16)}<span>更多</span></button></nav></header>`;
   app.innerHTML = head + tableLayout({mode:"solo",round:game.round,index:phaseIndex(),player,board:renderBoard(pub),message:panel.message,operations:panel.operations});
   ensurePrivacy();
   if (modal.open && ["hand","decision","negotiation"].includes(ui.modal)) {
@@ -799,6 +799,7 @@ document.addEventListener("click", (event) => {
   const el = event.target.closest("[data-action]");
   if (!el || el.disabled) return;
   const action = el.dataset.action;
+  if (action === "multiplayer") return confirmSoloAction({type:"ONLINE"},"将离开当前单机牌桌进入联机，单机对局会保留在此浏览器。是否继续？");
   if (action === "close") return closeModal();
   if (action === "cards") {ui.modal="cards";return modalShell("所有卡片",`<div class="modal-body">${catalogView(el.dataset.category,"data-action")}</div>`);}
   if (action === "card-detail") {ui.modal="cards";return modalShell("卡片详情",`<div class="modal-body">${cardDetail(el.dataset.card,"data-action")}</div>`);}
@@ -806,6 +807,7 @@ document.addEventListener("click", (event) => {
     const pending = ui.pendingAction;
     if (!pending) return;
     if (pending.game !== game) {closeModal();return toast("牌桌已更新，请重新核对操作。");}
+    if (pending.action.type === "ONLINE") {save();epoch++;return location.assign("./play.html?panel=online");}
     closeModal();
     return apply(pending.action);
   }
