@@ -6,6 +6,7 @@ import { header, homeView, lobbyView, tableView, handView, demoSettings, resultT
 import { createTableAudio, installAudioControls } from "./audio.js";
 import { demoDelay } from "./experience.js";
 import { RELEASE } from "./release.js";
+import { createMobileScreen } from "./mobile-screen.js";
 
 const sound = createTableAudio();
 
@@ -39,6 +40,7 @@ const ui = {
   demoHold: 850,
   pendingAction: null,
 };
+const mobileScreen = createMobileScreen(globalThis, {isActive: () => mode === "demo" || mode === "room"});
 function toast(text) {
   const el = $("#toast");
   el.textContent = text;
@@ -82,6 +84,8 @@ function receive(next, { silent = false } = {}) {
   render();
 }
 function render() {
+  if (mode === "demo" || mode === "room") void mobileScreen.enter();
+  else if (mobileScreen.status().entered) void mobileScreen.leave();
   if (mode === "demo") {
     const s = playerView(demo.game, ui.perspective);
     snapshot = null;

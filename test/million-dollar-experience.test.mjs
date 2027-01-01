@@ -12,6 +12,7 @@ import * as ai from '../public/million-dollar-tabletop/src/ai.js';
 import * as view from '../public/million-dollar-tabletop/src/ui.js';
 import * as experience from '../public/million-dollar-tabletop/src/experience.js';
 import { RELEASE } from '../public/million-dollar-tabletop/src/release.js';
+import { createMobileScreen } from '../public/million-dollar-tabletop/src/mobile-screen.js';
 
 const soloScript = (await readFile(new URL('../public/million-dollar-tabletop/src/app.js', import.meta.url), 'utf8')).replace(/import\s+[\s\S]*?from\s+"[^"]+";/g, '');
 function soloPage() {
@@ -20,7 +21,7 @@ function soloPage() {
     innerHTML: '', open: false, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} },
     showModal() { this.open = true; }, close() { this.open = false; },
   }]));
-  const context = { ...engine, ...data, ...ai, ...view, ...experience, playerView, RELEASE, structuredClone, console,
+  const context = { ...engine, ...data, ...ai, ...view, ...experience, createMobileScreen, playerView, RELEASE, structuredClone, console,
     FormData: class { constructor(form) {this.values=form.values;} get(name){return this.values[name];} },
     localStorage: { getItem() { return null; }, setItem() {} },
     document: { querySelector: id => nodes[id], querySelectorAll: () => [], addEventListener(type,handler) {handlers[type]=handler;} },

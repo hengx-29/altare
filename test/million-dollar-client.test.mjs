@@ -7,6 +7,7 @@ import { playerView } from '../public/million-dollar-tabletop/src/player-view.js
 import { handView, demoSettings, resultTable, actionDetails } from '../public/million-dollar-tabletop/src/online-view.js';
 import { demoDelay } from '../public/million-dollar-tabletop/src/experience.js';
 import { RELEASE } from '../public/million-dollar-tabletop/src/release.js';
+import { createMobileScreen } from '../public/million-dollar-tabletop/src/mobile-screen.js';
 
 const script = (await readFile(new URL('../public/million-dollar-tabletop/src/online.js', import.meta.url), 'utf8'))
   .replace(/^import [^\n]+\n/gm, '');
@@ -30,7 +31,7 @@ async function page(href) {
     document: { querySelector: id => nodes[id] || null, addEventListener(type, handler) { handlers[type] = handler; } },
     window: { addEventListener() {} }, sessionStorage: { getItem() { return null; } },
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; }, clearTimeout(id) { timers.delete(id); }, esc: String, icon: () => '',
-    createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
+    createMobileScreen, createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
     header: () => '', homeView: () => '', lobbyView: () => '', tableView: () => '',
     createTableAudio: () => ({ transition(before,after) { soundEvents.push({before,after}); }, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
     fetch: async (input, options = {}) => {
