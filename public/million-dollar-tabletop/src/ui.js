@@ -9,6 +9,7 @@ export const esc = (value) =>
   );
 export const cash = (n) => (n * 100).toLocaleString("zh-CN");
 const paths = {
+  chat: "M3 3h18v13H9l-6 5V3zM7 7h10M7 11h7",
   home: "m3 10 9-7 9 7v11h-6v-7H9v7H3V10z",
   cards: "M7 3h14v17H7zM3 6v15h14",
   sound: "m3 9 5 0 5-5v16l-5-5H3V9zm14-2c3 3 3 7 0 10m3-13c5 5 5 11 0 16",

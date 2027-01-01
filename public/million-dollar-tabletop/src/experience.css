@@ -386,3 +386,125 @@
   .demo-event .event-copy { font-size: 11px; line-height: 1.5; }
   .demo-event .event-context { display: none; }
 }
+
+/* v2.1：单行状态头、牌桌优先、固定工具栏与底部手牌抽屉。 */
+.tabletop-app .compact-header { min-height: 50px; padding: 7px 20px; gap: 12px; }
+.compact-header .brand-en, .compact-header .brand-emblem { display: none; }
+.version-badge { border: 1px solid #d6bd8140; border-radius: 6px; background: #d6bd8110; color: var(--gold); padding: 4px 6px; font-size: 11px; white-space: nowrap; cursor: pointer; }
+.table-status { display: flex; align-items: center; gap: 20px; flex: 1; min-width: 0; }
+.table-round { color: var(--gold); font-size: 12px; white-space: nowrap; }
+.compact-phases { display: flex; gap: 15px; font-size: 11px; color: var(--muted); }
+.compact-phases > span { padding: 5px 2px; white-space: nowrap; border-bottom: 2px solid transparent; }
+.compact-phases .active { color: var(--gold); border-bottom-color: var(--gold); }
+.header-caption { flex: 1; font-size: 12px; color: var(--muted); }
+.connection-light { height: 6px; width: 6px; background: #798171; border-radius: 50%; flex: 0 0 auto; }
+.connection-light.connected { background: #b3c184; box-shadow: 0 0 8px #b3c18466; }
+.tabletop-app .play-screen { padding: 12px 18px 8px; gap: 8px; }
+.tabletop-app .stage-layout { grid-template-columns: minmax(0,3fr) minmax(260px,1fr); gap: 12px; }
+.stage-layout .table-column { grid-template-rows: minmax(0,1fr) auto; gap: 5px; }
+.stage-layout .seat.acting, .stage-layout .seat.actor { border-color: #e9d291; box-shadow: 0 0 0 2px #d8c28233,0 0 20px #d8c28222; }
+.tabletop-app .action-column { display: flex; flex-direction: column; overflow: clip; padding: clamp(12px,1.5vw,22px); gap: 12px; }
+.current-task { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.task-label { color: var(--gold); font-size: 10px; letter-spacing: 1px; }
+.current-task h2 { font-family: var(--serif); font-size: clamp(20px,2vw,29px); font-weight: 400; line-height: 1.4; margin: 0; overflow-wrap: anywhere; }
+.current-task p { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 0; overflow-wrap: anywhere; }
+.current-task .next-instruction { color: var(--cream); font-size: 13px; }
+.stage-layout .action-bar { position: static; flex: 0 0 auto; box-shadow: none; background: transparent; margin: 0; min-height: 0; }
+.stage-layout .action-bar .button-row { flex-wrap: nowrap; }
+.stage-layout .action-bar .button-row > button { flex: 1; min-width: 0; }
+.compact-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.compact-stats > span { display: flex; flex-direction: column; font-size: 11px; color: var(--muted); gap: 6px; }
+.compact-stats b { color: var(--gold); font-size: clamp(17px,2vw,25px); font-weight: 400; white-space: nowrap; }
+.deal-tools { display: flex; gap: 8px; align-items: center; position: relative; }
+.deal-badge { position: absolute; top: -4px; left: 24px; min-width: 16px; height: 16px; border-radius: 50%; background: #dec78e; color: #20372a; font-size: 10px; display: grid; place-items: center; pointer-events: none; }
+.vote-progress { font-size: 12px; color: var(--muted); }
+.vote-progress b { font-size: 25px; font-weight: 400; color: var(--gold); }
+.tabletop-app .demo-screen .action-column { display: flex; gap: 10px; }
+.demo-event { flex: 1; justify-content: center; }
+.table-dock { flex: 0 0 auto; display: grid; grid-template-columns: minmax(75px,auto) minmax(160px,230px) 1fr; align-items: center; gap: 14px; border: 1px solid #b9b17a30; border-radius: 12px; background: #172a20; padding: 8px 12px; }
+.dock-player { min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+.dock-player > span { max-width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-player > b { white-space: nowrap; color: var(--gold); font-size: 18px; font-weight: 400; }
+.table-dock .hand-panel { margin: 0; }
+.table-dock .hand-toggle { min-height: 38px; padding: 8px; }
+.table-dock .hand-toggle small { display: none; }
+.dock-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.tabletop-app dialog.hand-drawer { position: fixed; inset: auto 12px 0; margin: 0 auto; width: min(900px,calc(100vw - 24px)); max-width: none; max-height: min(78dvh,600px); border-bottom: 0; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.hand-drawer .modal-head { padding: 15px 20px; }
+.hand-drawer .modal-head h2 { font-size: 18px; }
+.hand-drawer .modal-body { padding: 15px 20px; }
+.hand-drawer .hand-heading { display: none; }
+.hand-drawer .expanded-hand .hand-cards { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px; }
+.hand-drawer .expanded-hand .card-picture { height: clamp(45px,14dvh,110px); }
+.hand-drawer .hand-confirm { justify-content: space-between; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .tabletop-app .compact-header { min-height: 38px; padding: 3px 10px; gap: 8px; }
+  .tabletop-app .play-screen { padding: 5px 9px 4px; gap: 5px; }
+  .tabletop-app .stage-layout { grid-template-columns: minmax(0,2.125fr) minmax(218px,1fr); gap: 8px; }
+  .tabletop-app .action-column { padding: 10px 12px; gap: 7px; }
+  .current-task { gap: 7px; }
+  .current-task h2 { font-size: 19px; }
+  .current-task p, .current-task .next-instruction { font-size: 11px; line-height: 1.55; }
+  .task-label { font-size: 9px; }
+  .compact-stats { gap: 7px; }
+  .compact-stats b { font-size: 18px; }
+  .table-dock { padding: 4px 8px; gap: 9px; grid-template-columns: minmax(65px,auto) minmax(120px,180px) 1fr; }
+  .dock-player { gap: 6px; font-size: 10px; }
+  .dock-player > b { font-size: 14px; }
+  .dock-tools { gap: 4px; }
+  .table-dock .hand-toggle { min-height: 30px; padding: 5px; }
+  .table-dock .hand-toggle b { font-size: 11px; }
+  .hand-drawer .modal-head { padding: 8px 15px; }
+  .hand-drawer .modal-body { padding: 10px 15px; }
+  .hand-drawer .expanded-hand .card-picture { height: clamp(30px,13dvh,65px); }
+}
+@media (max-width: 700px) {
+  .compact-phases > span { display: none; }
+  .compact-phases > .active { display: inline; border: 0; padding: 0; }
+  .table-status { gap: 8px; }
+  .header-caption { display: none; }
+  .compact-header .top-nav { margin-left: auto; }
+  .compact-header .brand-name { font-size: 14px; letter-spacing: 1px; }
+}
+@media (orientation: portrait) and (max-width: 800px) {
+  .tabletop-app .compact-header { min-height: 43px; padding: 5px 8px; gap: 6px; }
+  .tabletop-app .compact-header .icon-btn { width: 30px; height: 30px; min-height: 30px; }
+  .table-status { flex-direction: column; gap: 2px; align-items: center; }
+  .table-round, .compact-phases { font-size: 9px; }
+  .version-badge { font-size: 9px; padding: 3px 4px; }
+  .connection-light { display: none; }
+  .tabletop-app .play-screen { padding: 5px 7px; gap: 5px; }
+  .tabletop-app .stage-layout, .tabletop-app .demo-screen .stage-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(170px,28dvh); gap: 5px; }
+  .tabletop-app .action-column { padding: 10px 12px; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; gap: 7px; }
+  .tabletop-app .demo-screen .action-column { display: flex; }
+  .current-task { gap: 6px; }
+  .current-task h2 { font-size: 20px; }
+  .current-task p, .current-task .next-instruction { font-size: 11px; line-height: 1.55; }
+  .task-label { display: none; }
+  .compact-stats { display: flex; gap: 25px; }
+  .compact-stats > span { flex-direction: row; align-items: baseline; gap: 6px; }
+  .compact-stats b { font-size: 18px; }
+  .deal-tools { gap: 7px; }
+  .deal-tools + p { display: none; }
+  .tabletop-app .action-bar { padding-top: 6px; }
+  .tabletop-app .action-bar button { min-height: 36px; padding: 7px 10px; font-size: 12px; }
+  .table-dock { grid-template-columns: minmax(90px,1fr) minmax(130px,1fr); padding: 5px 8px; gap: 4px 10px; }
+  .dock-player { gap: 6px; }
+  .dock-player > b { font-size: 16px; }
+  .table-dock .hand-toggle { min-height: 30px; padding: 5px 8px; }
+  .table-dock .hand-toggle > span { font-size: 10px; }
+  .table-dock .hand-toggle b { font-size: 11px; }
+  .dock-tools { grid-column: 1 / -1; justify-content: space-between; gap: 4px; }
+  .dock-tools .icon-btn { width: 30px; height: 30px; min-height: 30px; }
+  .tabletop-app dialog.hand-drawer { inset: auto 0 0; width: 100%; max-height: 78dvh; }
+  .hand-drawer .expanded-hand .hand-cards { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+  .hand-drawer .expanded-hand .card-picture { height: clamp(45px,10dvh,85px); }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .current-task { gap: 5px; }
+  .current-task h2 { font-size: 17px; }
+  .current-task p { font-size: 10px; }
+  .task-label { display: none; }
+  .compact-stats b { font-size: 16px; }
+  .compact-stats > span { gap: 3px; }
+}

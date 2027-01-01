@@ -10,21 +10,25 @@ import * as engine from '../public/million-dollar-tabletop/src/engine.js';
 import * as data from '../public/million-dollar-tabletop/src/data.js';
 import * as ai from '../public/million-dollar-tabletop/src/ai.js';
 import * as view from '../public/million-dollar-tabletop/src/ui.js';
+import * as experience from '../public/million-dollar-tabletop/src/experience.js';
+import { RELEASE } from '../public/million-dollar-tabletop/src/release.js';
 
 const soloScript = (await readFile(new URL('../public/million-dollar-tabletop/src/app.js', import.meta.url), 'utf8')).replace(/import\s+[\s\S]*?from\s+"[^"]+";/g, '');
 function soloPage() {
+  const handlers = {};
   const nodes = Object.fromEntries(['#app','#modal','#handoff','#toast'].map(id => [id, {
-    innerHTML: '', open: false, addEventListener() {}, classList: { add() {}, remove() {} },
+    innerHTML: '', open: false, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} },
     showModal() { this.open = true; }, close() { this.open = false; },
   }]));
-  const context = { ...engine, ...data, ...ai, ...view, structuredClone, console,
+  const context = { ...engine, ...data, ...ai, ...view, ...experience, playerView, RELEASE, structuredClone, console,
+    FormData: class { constructor(form) {this.values=form.values;} get(name){return this.values[name];} },
     localStorage: { getItem() { return null; }, setItem() {} },
-    document: { querySelector: id => nodes[id], querySelectorAll: () => [], addEventListener() {} },
+    document: { querySelector: id => nodes[id], querySelectorAll: () => [], addEventListener(type,handler) {handlers[type]=handler;} },
     window: { addEventListener() {} }, setTimeout() {}, clearTimeout() {},
     createTableAudio: () => ({ transition() {}, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
   };
   runInNewContext(soloScript, context);
-  return { context, nodes };
+  return { context, nodes, handlers };
 }
 
 for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段保留操作，单机与联机模板均可渲染', () => {
@@ -53,7 +57,7 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
     assert.match(nodes['#app'].innerHTML, /class="stage-layout"/);
     assert.equal((nodes['#app'].innerHTML.match(/class="seat /g) ?? []).length,count);
     if (!game.ruling) {
-      const controls = { plan: 'commit', declarations: 'claim', negotiation: 'propose', vote: 'yes', heist: 'resolve', payout: 'settle', summary: 'next', gameover: 'rematch' };
+      const controls = { plan: 'hand', declarations: 'decision', negotiation: 'propose', vote: 'yes', heist: 'resolve', payout: 'settle', summary: 'next', gameover: 'rematch' };
       // 非本人能力回合只显示等待，允许无推进按钮。
       if (!(game.phase === 'heist' && projected.ability)) assert.ok(html.includes('data-do="' + controls[game.phase] + '"'),game.phase + ' 应有操作按钮');
     }
@@ -91,4 +95,28 @@ test('两个入口均加载共享视口样式与声音控制，私密交接仍�
   runInNewContext('config.mode = "hotseat"; ui.viewer = -1; render();',context);
   assert.equal(nodes['#handoff'].open,true);
   assert.match(nodes['#handoff'].innerHTML,/其他玩家请暂时移开视线/);
+});
+
+test('三人同屏从抽屉选择两张牌并提交，自动收起并进入下一人交接', () => {
+  const {context,nodes,handlers}=soloPage();
+  runInNewContext('game=createGame({names:["甲","乙","丙"],leader:0}); config={mode:"hotseat",human:0,tutorial:false}; ui.viewer=0; ui.busy=false; render();',context);
+  const click=(action,extra={})=>handlers.click({target:{closest:()=>({dataset:{action,...extra}})}});
+  click('hand');click('select-role',{role:'thief'});click('select-role',{role:'driver'});
+  assert.equal((nodes['#modal'].innerHTML.match(/aria-pressed="true"/g)||[]).length,2);
+  click('close');click('hand');
+  assert.equal((nodes['#modal'].innerHTML.match(/aria-pressed="true"/g)||[]).length,2);
+  click('commit');
+  assert.equal(runInNewContext('game.players[0].committed',context),true);
+  assert.equal(nodes['#modal'].open,false);
+  assert.equal(nodes['#handoff'].open,true);
+  assert.match(nodes['#handoff'].innerHTML,/乙/);
+});
+
+test('单机转账确认展示确切金额，确认前不改变资产', () => {
+  const {context,nodes,handlers}=soloPage();
+  runInNewContext('ui.busy=false;',context);
+  handlers.submit({preventDefault(){},target:{matches:()=>true,id:'transfer-form',values:{to:'0',amount:'3'}}});
+  assert.match(nodes['#modal'].innerHTML,/300万/);
+  assert.equal(runInNewContext('game.players[0].money',context),10);
+  assert.equal(runInNewContext('ui.pendingAction.action.type',context),'TRANSFER');
 });

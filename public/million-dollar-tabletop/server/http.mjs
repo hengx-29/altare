@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
 import { RoomStore, RoomError } from "./rooms.mjs";
+import { RELEASE } from "../src/release.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const types = {
@@ -83,7 +84,8 @@ export function createApplication({
         if (req.method === "GET" && url.pathname === "/api/info")
           return json(res, 200, {
             addresses: lanAddresses(server.address().port),
-            version: "2.0.0",
+            version: RELEASE.version,
+            release: RELEASE.tag,
           });
         if (req.method === "POST" && url.pathname === "/api/rooms") {
           const data = await readJSON(req);

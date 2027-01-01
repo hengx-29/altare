@@ -1,12 +1,14 @@
 {
   "name": "jimao-html-server",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Altare 多项目启动管理后台，默认运行飓风音速 · HURRICANE SONIC",
   "scripts": {
     "start": "node manager.mjs",
     "start:site": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "release:check": "node scripts/releases.mjs check",
+    "release:list": "node scripts/releases.mjs list"
   },
   "engines": {
     "node": "24.x"

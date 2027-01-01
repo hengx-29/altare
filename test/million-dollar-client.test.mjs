@@ -4,7 +4,9 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { createDemo, stepDemo } from '../public/million-dollar-tabletop/src/demo.js';
 import { playerView } from '../public/million-dollar-tabletop/src/player-view.js';
-import { handView, demoSettings, resultTable } from '../public/million-dollar-tabletop/src/online-view.js';
+import { handView, demoSettings, resultTable, actionDetails } from '../public/million-dollar-tabletop/src/online-view.js';
+import { demoDelay } from '../public/million-dollar-tabletop/src/experience.js';
+import { RELEASE } from '../public/million-dollar-tabletop/src/release.js';
 
 const script = (await readFile(new URL('../public/million-dollar-tabletop/src/online.js', import.meta.url), 'utf8'))
   .replace(/^import [^\n]+\n/gm, '');
@@ -17,17 +19,18 @@ async function page(href) {
   const timers = new Map();
   let timerId = 0;
   const nodes = Object.fromEntries(['#online-app', '#online-modal', '#toast'].map(id => [id, {
-    innerHTML: '', open: false, classList: { add() {}, remove() {} },
+    innerHTML: '', open: false, classList: { add() {}, remove() {}, toggle() {} },
     listeners: {}, addEventListener(type, listener) { this.listeners[type] = listener; },
     showModal() { this.open = true; }, close() { this.open = false; this.listeners.close?.(); },
   }]));
   const context = {
     URL, URLSearchParams, AbortController, AbortSignal, TextDecoder,
+    FormData: class { constructor(form) { this.values = form.values; } get(name) { return this.values[name]; } },
     location: new URL(href),
     document: { querySelector: id => nodes[id] || null, addEventListener(type, handler) { handlers[type] = handler; } },
     window: { addEventListener() {} }, sessionStorage: { getItem() { return null; } },
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; }, clearTimeout(id) { timers.delete(id); }, esc: String, icon: () => '',
-    createDemo, stepDemo, playerView, handView, demoSettings, resultTable,
+    createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
     header: () => '', homeView: () => '', lobbyView: () => '', tableView: () => '',
     createTableAudio: () => ({ transition(before,after) { soundEvents.push({before,after}); }, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
     fetch: async (input, options = {}) => {
@@ -153,4 +156,49 @@ test('演示设置改速和切换视角后，关闭弹窗恢复演示且手牌�
   context.openHand();
   assert.equal(context.currentTable().game.self, 0);
   assert.equal(runInNewContext('ui.playing', context), false);
+});
+
+const clickAction = (handlers, action, extra = {}) => handlers.click({target:{closest:selector => selector === '[data-do]' ? {dataset:{do:action,...extra}} : null}});
+test('谈判面板随快照更新，过期交易按钮消失，阶段变化自动收起', async () => {
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
+  let d=createDemo(6);while(d.game.phase!=='negotiation')d=stepDemo(d);
+  context.next={code:'123456',revision:1,self:4,host:4,game:playerView(d.game,4),offers:[{id:'offer-1',from:0,to:4,amount:3,slot:0,status:'pending'}]};
+  runInNewContext('mode="room"; snapshot=next; ui.connected=true;',context);
+  await clickAction(handlers,'negotiation');
+  assert.match(nodes['#online-modal'].innerHTML,/data-offer="offer-1"/);
+  context.receive({...context.next,revision:2,offers:[]});
+  assert.doesNotMatch(nodes['#online-modal'].innerHTML,/data-offer="offer-1"/);
+  context.receive({...context.next,revision:3,game:{...context.next.game,phase:'vote'},offers:[]});
+  assert.equal(nodes['#online-modal'].open,false);
+});
+
+test('转账先显示金额和收款人，状态过期后不能确认旧操作', async () => {
+  const {context,nodes,handlers,calls}=await page('https://games.example/million-dollar-tabletop/');
+  context.next={code:'123456',revision:1,self:4,host:4,game:playerView(createDemo(6).game,4),offers:[]};
+  runInNewContext('mode="room"; snapshot=next; credential={code:"123456",session:"seat"}; ui.connected=true;',context);
+  await handlers.submit({preventDefault(){},target:{matches:()=>true,id:'online-transfer',values:{to:'0',amount:'3'}}});
+  assert.match(nodes['#online-modal'].innerHTML,/300万/);
+  assert.match(nodes['#online-modal'].innerHTML,/小美/);
+  assert.equal(calls.some(c=>c.url.pathname.endsWith('/action')),false);
+  context.receive({...context.next,revision:2});
+  await clickAction(handlers,'confirm-action');
+  assert.equal(calls.some(c=>c.url.pathname.endsWith('/action')),false);
+  assert.equal(nodes['#online-modal'].open,false);
+});
+
+test('演示重开需要确认，取消保留进度，确认后只启动新一局', async () => {
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
+  context.startDemo(3);context.advanceDemo();
+  await clickAction(handlers,'restart-demo');
+  assert.equal(runInNewContext('demo.step',context),1);
+  assert.equal(runInNewContext('ui.playing',context),false);
+  context.closeModal();
+  assert.equal(runInNewContext('ui.playing',context),true);
+  assert.equal(runInNewContext('demo.step',context),1);
+  await clickAction(handlers,'restart-demo');
+  await clickAction(handlers,'confirm-action');
+  assert.equal(runInNewContext('demo.step',context),0);
+  assert.equal(runInNewContext('demo.game.players.length',context),3);
+  assert.equal(runInNewContext('ui.playing',context),true);
+  assert.equal(nodes['#online-modal'].open,false);
 });

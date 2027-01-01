@@ -2,8 +2,10 @@ import { createDemo, stepDemo, DEMO_CONVENTIONS } from "./demo.js";
 import { playerView } from "./player-view.js";
 import { ROLES, UNCERTAINTIES, ROLE_ORDER } from "./data.js";
 import { esc, cash, icon } from "./ui.js";
-import { header, homeView, lobbyView, tableView, handView, demoSettings, resultTable } from "./online-view.js";
+import { header, homeView, lobbyView, tableView, handView, demoSettings, resultTable, actionDetails } from "./online-view.js";
 import { createTableAudio, installAudioControls } from "./audio.js";
+import { demoDelay } from "./experience.js";
+import { RELEASE } from "./release.js";
 
 const sound = createTableAudio();
 
@@ -34,6 +36,8 @@ const ui = {
   error: null,
   panel: null,
   resumeAfterPanel: false,
+  demoHold: 850,
+  pendingAction: null,
 };
 function toast(text) {
   const el = $("#toast");
@@ -82,7 +86,7 @@ function render() {
     const s = playerView(demo.game, ui.perspective);
     snapshot = null;
     app.innerHTML =
-      header("demo", true) +
+      header("demo", true, s) +
       tableView(
         {
           game: s,
@@ -98,7 +102,7 @@ function render() {
       );
   } else if (mode === "room" && snapshot) {
     app.innerHTML =
-      header("room", ui.connected) +
+      header("room", ui.connected, snapshot.game) +
       (snapshot.game
         ? tableView(snapshot, { ...ui, demo: false })
         : lobbyView(snapshot));
@@ -117,12 +121,22 @@ function render() {
   }
   const chat = $("#chat-form input");
   if (chat) chat.value = ui.chat;
-  if (modal.open && ui.panel === "hand") {
+  if (modal.open && ["hand", "decision", "negotiation"].includes(ui.panel)) {
     const current = currentTable();
     if (!current) closeModal();
     else {
       const focusedRole = document.activeElement?.dataset?.role;
-      setModalContent("我的私有手牌 · 关闭即收起", handView(current, { ...ui, demo: mode === "demo" }));
+      const focusedChat = document.activeElement?.name === "text";
+      const caret = focusedChat ? document.activeElement.selectionStart : null;
+      if (ui.panel === "hand") setModalContent("我的私有手牌 · 关闭即收起", handView(current, { ...ui, demo: mode === "demo" }));
+      else if (ui.panel === "negotiation" && current.game.phase === "negotiation") setModalContent("谈判与待处理交易", actionDetails(current, ui));
+      else if (ui.panel === "decision" && ui.panelKey === decisionKey(current.game)) setModalContent("当前选择", actionDetails(current, ui));
+      else return closeModal();
+      const input = modal.querySelector?.('#chat-form input');
+      if (input) {
+        input.value = ui.chat;
+        if (focusedChat) { input.focus(); input.setSelectionRange(caret, caret); }
+      }
       if (focusedRole) modal.querySelector?.(`[data-role="${focusedRole}"]`)?.focus();
     }
   }
@@ -147,7 +161,7 @@ function scheduleDemo() {
     if (generation !== demoGeneration || !ui.playing || mode !== "demo") return;
     advanceDemo();
     scheduleDemo();
-  }, ui.speed);
+  }, ui.speed >= 850 ? ui.demoHold : ui.speed);
 }
 function advanceDemo() {
   if (!demo || demo.game.phase === "gameover") return;
@@ -155,6 +169,7 @@ function advanceDemo() {
   const previous = demo.game;
   try {
     demo = stepDemo(demo);
+    ui.demoHold = demoDelay(previous, demo.game, ui.speed);
     void sound.transition(playerView(previous, ui.perspective), playerView(demo.game, ui.perspective), { replace: ui.speed < 850 });
     ui.delta = {};
     demo.game.players.forEach((p, i) => {
@@ -184,6 +199,7 @@ function startDemo(count) {
   ui.selected = [];
   ui.busy = false;
   ui.error = null;
+  ui.demoHold = ui.speed;
   closeModal();
   render();
   void sound.play({ sound: "deal", text: "自动演示开始，藏好底牌，准备行动。" }, { replace: true });
@@ -377,10 +393,12 @@ function currentTable() {
   return mode === "room" && snapshot?.game ? snapshot : null;
 }
 function setModalContent(title, body) {
+  modal.classList.toggle("hand-drawer", ui.panel === "hand");
   modal.innerHTML = `<div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-do="close" aria-label="关闭面板">${icon("close", 16)}</button></div><div class="modal-body">${body}</div>`;
 }
-function openModal(title, body) {
-  ui.panel = null;
+function openModal(title, body, panel = null) {
+  ui.panel = panel;
+  ui.pendingAction = null;
   if (!modal.open && mode === "demo") {
     ui.resumeAfterPanel = ui.playing;
     ui.playing = false;
@@ -396,6 +414,7 @@ function finishPanel() {
   const resume = ui.resumeAfterPanel;
   ui.resumeAfterPanel = false;
   ui.panel = null;
+  ui.pendingAction = null;
   if (resume && mode === "demo" && demo?.game.phase !== "gameover") {
     ui.playing = true;
     scheduleDemo();
@@ -409,8 +428,14 @@ function closeModal() {
 function openHand() {
   const current = currentTable();
   if (!current) return;
-  openModal("我的私有手牌 · 关闭即收起", handView(current, { ...ui, demo: mode === "demo" }));
-  ui.panel = "hand";
+  openModal("我的私有手牌 · 关闭即收起", handView(current, { ...ui, demo: mode === "demo" }), "hand");
+}
+function decisionKey(s) {
+  return [s.round,s.phase,s.declaration?.token,s.heistStep,s.ability?.owner].join(":");
+}
+function confirmAction(action, description) {
+  openModal("请确认操作", `<p>${esc(description)}</p><div class="button-row"><button class="secondary-btn" data-do="close">取消</button><button class="primary-btn" data-do="confirm-action">确认执行</button></div>`);
+  ui.pendingAction = {action,revision:snapshot?.revision};
 }
 modal.addEventListener("close", finishPanel);
 function help() {
@@ -554,8 +579,26 @@ document.addEventListener("click", async (e) => {
   if (!el || el.disabled) return;
   const action = el.dataset.do;
   if (action === "close") return closeModal();
+  if (action === "release") return openModal("版本与更新", `<p><b>v${RELEASE.version}</b> · ${RELEASE.title}</p><p>牌桌优先布局、手牌抽屉、谈判面板与演示节奏优化。上一发布标签：${RELEASE.previous}。</p><p>需要回退时告诉维护者目标版本即可，Git 标签保存对应代码；重新部署会重建在线房间。</p>`);
+  if (action === "confirm-action") {
+    const pending = ui.pendingAction;
+    if (!pending) return;
+    ui.pendingAction = null;
+    if (pending.action.type === "DEMO") return startDemo(pending.action.count);
+    if (!snapshot || pending.revision !== snapshot.revision) {
+      closeModal();
+      return toast("牌桌状态已更新，请重新核对操作。");
+    }
+    closeModal();
+    return send(pending.action);
+  }
   if (action === "help") return help();
   if (action === "hand") return openHand();
+  if (action === "negotiation" && snapshot?.game?.phase === "negotiation") return openModal("谈判与待处理交易", actionDetails(snapshot,ui),"negotiation");
+  if (action === "decision" && snapshot?.game) {
+    ui.panelKey = decisionKey(snapshot.game);
+    return openModal("当前选择",actionDetails(snapshot,ui),"decision");
+  }
   if (action === "standings") {
     const current = currentTable();
     if (current) openModal("资产明细", resultTable(current.game));
@@ -564,7 +607,10 @@ document.addEventListener("click", async (e) => {
   if (action === "demo-settings" && mode === "demo")
     return openModal("演示设置", demoSettings(currentTable().game, ui));
   if (action === "invite") return invite();
-  if (action === "start-demo") return startDemo();
+  if (action === "start-demo") {
+    if (mode === "demo" || mode === "room") return confirmAction({type:"DEMO",count:6},"将离开当前画面并重新开始演示，当前演示进度不会保留。");
+    return startDemo();
+  }
   if (action === "toggle-demo") {
     ui.playing = !ui.playing;
     if (!ui.playing) sound.cancel();
@@ -576,7 +622,7 @@ document.addEventListener("click", async (e) => {
     advanceDemo();
     return;
   }
-  if (action === "restart-demo") return startDemo(demo.game.players.length);
+  if (action === "restart-demo") return confirmAction({type:"DEMO",count:demo.game.players.length},"重新演示会清空当前演示进度，从第一轮开始。");
   if (action === "home") {
     stopDemo();
     disconnect();
@@ -624,10 +670,15 @@ document.addEventListener("click", async (e) => {
     closeModal();
     return send({ type: "COMMIT", roles: [...ui.selected] });
   }
-  if (action === "claim") return send({ type: "CLAIM", role: el.dataset.role });
+  if (action === "claim") { closeModal(); return send({ type: "CLAIM", role: el.dataset.role }); }
   if (["offer", "transfer", "withdraw"].includes(action))
     return transaction(action);
-  if (action === "accept" || action === "reject")
+  if (action === "accept") {
+    const offer = snapshot.offers.find(o => o.id === el.dataset.offer && o.status === "pending");
+    if (!offer || offer.to !== snapshot.self) return toast("这笔交易已更新，请查看最新状态。");
+    return confirmAction({type:"ACCEPT",offer:offer.id},`接受后收取${cash(offer.amount)}万，并让第${offer.slot+1}个角色退出本轮；另退回200万保证金。`);
+  }
+  if (action === "reject")
     return send({
       type: action === "accept" ? "ACCEPT" : "REJECT",
       offer: el.dataset.offer,
@@ -636,13 +687,15 @@ document.addEventListener("click", async (e) => {
   if (action === "yes" || action === "no")
     return send({ type: "VOTE", yes: action === "yes" });
   if (action === "resolve") return send({ type: "RESOLVE" });
-  if (action === "ability")
+  if (action === "ability") {
+    closeModal();
     return send({
       type: "RESOLVE",
       ...(snapshot.game.ability.type === "role"
         ? { targetRole: el.dataset.target }
         : { targetToken: el.dataset.target }),
     });
+  }
   if (action === "settle") return send({ type: "SETTLE" });
   if (action === "next") return send({ type: "NEXT" });
   if (action === "ruling") return ruling();
@@ -706,6 +759,8 @@ document.addEventListener("submit", async (e) => {
       } else a.balance = Number(data.get("balance"));
     }
     if (a) {
+      if (a.type === "TRANSFER") return confirmAction(a, `立即转给${snapshot.game.players[a.to].name} ${cash(a.amount)}万，款项即时到账，不会让角色退出。${snapshot.game.players[a.to].money + a.amount >= 50 ? "对方到账后将立即获胜。" : ""}`);
+      if (a.type === "WITHDRAW") return confirmAction(a, "该角色退出本轮并退回200万保证金，此后不参与本轮抢劫分赃，仍可投票。");
       closeModal();
       return send(a);
     }
@@ -717,6 +772,7 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.id === "demo-speed") {
     ui.speed = Number(e.target.value);
+    ui.demoHold = ui.speed;
     sound.cancel();
     scheduleDemo();
   }

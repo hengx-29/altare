@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { createApplication } from '../lib/manager-app.mjs';
+import { RELEASE } from '../public/million-dollar-tabletop/src/release.js';
 
 const root = resolve(import.meta.dirname, '..');
 const folder = 'million-dollar-tabletop';
@@ -80,7 +81,9 @@ test('百万美金经后台代理可三人建房入座、SSE同步和开局，�
   };
   const info = await fetch(base + '/api/info');
   assert.equal(info.status, 200);
-  assert.equal((await info.json()).version, '2.0.0');
+  const version = await info.json();
+  assert.equal(version.version, RELEASE.version);
+  assert.equal(version.release, RELEASE.tag);
   const created = await post('/api/rooms', { name: '房主' });
   assert.equal(created.response.status, 201);
   const a = created.data;
