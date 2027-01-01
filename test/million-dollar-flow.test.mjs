@@ -4,6 +4,46 @@ import { actionOwners, turnInfo, roundRecap, demoDelay } from "../public/million
 import { createDemo, stepDemo } from "../public/million-dollar-tabletop/src/demo.js";
 import { playerView } from "../public/million-dollar-tabletop/src/player-view.js";
 import { tableView, header } from "../public/million-dollar-tabletop/src/online-view.js";
+import * as experience from "../public/million-dollar-tabletop/src/experience.js";
+
+test("退出交易资金提示区分实际付款与退还保证金，仅用公开投影",()=>{
+  assert.equal(typeof experience.actionFeedback,"function");
+  let d=createDemo(6);while(d.history.at(-1)?.type!=="BRIBE") {const old=d;d=stepDemo(d);if(d.history.at(-1)?.type==="BRIBE"){
+    const feedback=experience.actionFeedback(playerView(old.game,2),playerView(d.game,2));
+    assert.deepEqual([...feedback.players].sort(),[0,4]);
+    assert.match(feedback.text,/你 → 小美 300万/);
+    assert.match(feedback.text,/200万/);
+    assert.doesNotMatch(feedback.text,/→ 小美 500万/);
+  }}
+});
+test("秘密派遣高亮实际提交人，动作提示不读取私有角色",()=>{
+  assert.equal(typeof experience.actionFeedback,"function");
+  const d=createDemo(6),next=stepDemo(d);
+  const before=playerView(d.game,5),after=playerView(next.game,5);
+  Object.defineProperty(after,"myTokens",{get(){throw Error("不得读取私有角色");}});
+  const feedback=experience.actionFeedback(before,after);
+  assert.deepEqual(feedback.players,[0]);
+  assert.doesNotMatch(feedback.text,/技术员|怪盗|暴徒|欺诈师|智囊|司机/);
+});
+test("教学在首次阶段追加停留，已介绍阶段及快速模式不重复等待",()=>{
+  assert.equal(typeof experience.teachingDelay,"function");
+  assert.equal(typeof experience.phaseLesson,"function");
+  const before=createDemo(6).game,next={...before,phase:"declarations"};
+  const fresh=experience.teachingDelay(before,next,850,new Set(["plan"]));
+  const known=experience.teachingDelay(before,next,850,new Set(["plan","declarations"]));
+  assert.ok(fresh>=known+1500);
+  assert.equal(experience.teachingDelay(before,next,50,new Set()),50);
+  assert.match(experience.phaseLesson("declarations"),/宣称|说谎/);
+});
+test("演示动作详情和更多工具可访问，结算主画面显示个人收益",()=>{
+  let d=createDemo(3);while(d.game.phase!=="summary")d=stepDemo(d);
+  const s=playerView(d.game,0),page=tableView({game:s,self:0,host:0,code:"DEMO",offers:[]},{demo:true,playing:false,selected:[],delta:{},narration:"本轮结算",teaching:true});
+  assert.match(page,/class="felt-table /);
+  assert.match(page,/data-do="event-detail"/);
+  assert.match(page,/data-do="more"/);
+  assert.match(page,/本轮变化/);
+  assert.doesNotMatch(page,/class="result-table"/);
+});
 
 test("待派遣玩家、宣称人与能力操作者由公开状态判断", () => {
   const s=playerView(createDemo(3).game,0);
@@ -41,7 +81,7 @@ test("演示阶段和金额变化延长停留，快速模式不被拖慢", () =>
 test("牌桌主画面为单行头部和固定底栏，选牌主操作可以直接展开", () => {
   const s=playerView(createDemo(6).game,4);
   const page=tableView({game:s,self:4,host:4,offers:[],code:"123456"},{selected:[],delta:{}});
-  assert.match(header("room",true,s),/v2.1/);
+  assert.match(header("room",true,s),/v2.2/);
   assert.match(page,/class="table-dock"/);
   assert.doesNotMatch(page,/class="session-bar"|class="live-strip"/);
   assert.match(page,/data-do="hand"[^>]*>选择手牌/);

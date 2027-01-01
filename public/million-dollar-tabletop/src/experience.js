@@ -34,3 +34,48 @@ export function demoDelay(before, next, speed = 850) {
   const changedMoney = next.pool !== before.pool || next.players.some((p,i) => p.money !== before.players[i]?.money);
   return speed + (before.phase !== next.phase ? 900 : changedMoney ? 450 : 0);
 }
+const LESSONS = Object.freeze({
+  plan: "秘密派遣角色，每个交200万保证金；底牌只对本人可见。",
+  declarations: "轮流宣称身份，可以说谎；公开牌面没有玩家归属。",
+  negotiation: "谈价格，减少撞角色；对方接受退出交易后才付款。",
+  vote: "全员都能投票，至少半数赞成即可开始抢劫。",
+  heist: "按角色顺序亮明身份；同角色一起淘汰，依规则执行能力。",
+  payout: "奖励先加入公共池，再按幸存角色分赃。",
+  summary: "核对本轮净收益，最低资产玩家接任下一轮首领。",
+  gameover: "达到5000万立即获胜，否则五轮后比较资产。",
+});
+export const phaseLesson = phase => LESSONS[phase] || "";
+export function teachingDelay(before, next, speed, seen) {
+  const base = demoDelay(before,next,speed);
+  return base + (speed >= 850 && !seen.has(next.phase) ? 1800 : 0);
+}
+// 输入必须来自公开／个人投影，只读公开动作、资产和公开状态变化。
+export function actionFeedback(before, next) {
+  if (!before?.players || !next?.players) return {players:[],text:""};
+  const reset = next.round < before.round || (next.log?.at(-1)?.id ?? 0) < (before.log?.at(-1)?.id ?? 0);
+  if (reset) return {players:[],text:""};
+  const logs = (next.log || []).filter(e => e.id > (before.log?.at(-1)?.id || 0));
+  const ids = new Set();
+  next.players.forEach((p,i) => {
+    if (p.money !== before.players[i]?.money || (p.committed && !before.players[i]?.committed)) ids.add(p.id);
+    if (before.phase === "vote" && p.id in (next.votes || {}) && !(p.id in before.votes)) ids.add(p.id);
+  });
+  for (const t of next.tokens || []) {
+    const old = before.tokens?.find(x => x.id === t.id);
+    if (old && (old.claim !== t.claim || old.withdrawn !== t.withdrawn || old.eliminated !== t.eliminated || old.role !== t.role)) ids.add(t.owner);
+  }
+  let text = logs.at(-1)?.text || "";
+  const outgoing = logs.find(e => e.amount < 0 && /支付退出交易|当场转账/.test(e.text));
+  const incoming = outgoing && logs.find(e => e.amount === -outgoing.amount && e.player !== outgoing.player);
+  if (incoming) {
+    text = `${next.players[outgoing.player].name} → ${next.players[incoming.player].name} ${cash(incoming.amount)}万`;
+    const refund = logs.find(e => e.player === incoming.player && e.amount > 0 && /保证金/.test(e.text));
+    if (refund) text += ` · 另退保证金${cash(refund.amount)}万`;
+  }
+  // 逐票可能没有日志；不凭姓名或发言文本推断秘密归属。
+  if (!text && before.phase === "vote") {
+    const id = [...ids][0];
+    if (id !== undefined) text = `${next.players[id].name}${next.votes[id] ? "赞成开抢" : "选择继续谈判"}`;
+  }
+  return {players:[...ids],text};
+}

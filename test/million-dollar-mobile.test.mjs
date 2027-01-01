@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const module = await import('../public/million-dollar-tabletop/src/mobile-screen.js').catch(() => ({}));
+const module = await import('../public/million-dollar-tabletop/src/mobile-screen.js');
 function device({mobile=true,activation=true,failFullscreen=false,failLock=false,canLock=true}={}) {
   const events={}, calls=[];
   const env={
@@ -39,6 +39,7 @@ test('直接访问没有手势时不申请，首次游戏点击再申请；桌�
   await events.click({target:{closest:()=>null}});
   assert.deepEqual(calls,['fullscreen','landscape']);
   const desktop=device({mobile:false});
+  desktop.env.navigator.maxTouchPoints=10; // 触屏笔记本的主输入仍为鼠标。
   await module.createMobileScreen(desktop.env,{isActive:()=>true}).enter();
   assert.deepEqual(desktop.calls,[]);
 });
@@ -73,4 +74,14 @@ test('用户手动退出全屏后不抢占，离开再进入允许重新申请',
   assert.deepEqual(calls,['fullscreen','landscape','unlock']);
   await screen.leave();await screen.enter();
   assert.deepEqual(calls.slice(-2),['fullscreen','landscape']);
+});
+test('用户在方向申请尚未完成时退出全屏，完成后解除方向锁',async()=>{
+  assert.equal(typeof module.createMobileScreen,'function');
+  const {env,calls,events}=device();let finish;
+  env.screen.orientation.lock=()=>new Promise(resolve=>{finish=resolve;});
+  const screen=module.createMobileScreen(env,{isActive:()=>true});
+  const pending=screen.enter();await Promise.resolve();
+  env.document.fullscreenElement=null;events.fullscreenchange();finish();await pending;
+  assert.equal(screen.status().locked,false);
+  assert.deepEqual(calls,['fullscreen','unlock']);
 });

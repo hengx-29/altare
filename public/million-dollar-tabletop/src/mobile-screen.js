@@ -3,7 +3,7 @@ export function createMobileScreen(env = globalThis, {isActive = () => false} = 
   const doc = env.document, root = doc?.documentElement;
   let entered = false, attempted = false, generation = 0, pending = null;
   let ownsFullscreen = false, locked = false, notice = '';
-  const mobile = () => !!(env.matchMedia?.('(pointer: coarse)').matches || env.navigator?.maxTouchPoints > 0);
+  const mobile = () => env.matchMedia ? env.matchMedia('(pointer: coarse)').matches : env.navigator?.maxTouchPoints > 0;
   const portrait = () => !!env.matchMedia?.('(orientation: portrait)').matches;
   const active = () => entered && isActive();
   function show(text = '') {
@@ -36,11 +36,11 @@ export function createMobileScreen(env = globalThis, {isActive = () => false} = 
           await root.requestFullscreen();
           ownsFullscreen = true;
         }
-        if (!valid()) {await releaseFullscreen();return;}
+        if (!valid() || doc.fullscreenElement !== root) {await releaseFullscreen();return;}
         if (!env.screen?.orientation?.lock) throw Error('orientation unavailable');
         await env.screen.orientation.lock('landscape');
         locked = true;
-        if (!valid()) {unlock();await releaseFullscreen();return;}
+        if (!valid() || doc.fullscreenElement !== root) {unlock();await releaseFullscreen();return;}
         show();
       } catch {
         if (valid()) show(portrait() ? '浏览器未允许自动横屏，请将手机横过来；也可继续竖屏游玩。' : '已保留横屏布局，可随时重试全屏。');

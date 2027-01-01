@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { createDemo, stepDemo } from '../public/million-dollar-tabletop/src/demo.js';
 import { playerView } from '../public/million-dollar-tabletop/src/player-view.js';
-import { tableView, header, handView } from '../public/million-dollar-tabletop/src/online-view.js';
+import { tableView, header, handView, moreView } from '../public/million-dollar-tabletop/src/online-view.js';
 import { planAudio } from '../public/million-dollar-tabletop/src/audio.js';
 import * as engine from '../public/million-dollar-tabletop/src/engine.js';
 import * as data from '../public/million-dollar-tabletop/src/data.js';
@@ -44,12 +44,14 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
     assert.equal((html.match(/class="seat /g) ?? []).length, count);
     assert.equal((html.match(/class="action-column"/g) ?? []).length, 1);
     assert.match(html, /aria-label="当前操作"/);
-    assert.match(html, /data-do="history"/);
+    assert.match(html, /data-do="more"/);
+    assert.match(moreView(snapshot,{demo:false}), /data-do="history"/);
     assert.doesNotMatch(html, /undefined|NaN/);
     const demoHtml = tableView(snapshot, { demo: true, playing: true, step: demo.step, narration: demo.narration, selected: [], delta: {} });
     assert.match(demoHtml, /class="demo-event"/);
     assert.match(demoHtml, /data-do="hand"/);
-    assert.match(demoHtml, /data-do="demo-settings"/);
+    assert.match(demoHtml, /data-do="more"/);
+    assert.match(moreView(snapshot,{demo:true}), /data-do="demo-settings"/);
     assert.doesNotMatch(demoHtml, /class="hand-cards"|class="result-table"|id="demo-speed"|id="demo-perspective"/);
     assert.match(handView(snapshot, { demo: true, selected: [] }), /class="hand-cards"/);
     seen.add(game.phase);
@@ -120,4 +122,15 @@ test('单机转账确认展示确切金额，确认前不改变资产', () => {
   assert.match(nodes['#modal'].innerHTML,/300万/);
   assert.equal(runInNewContext('game.players[0].money',context),10);
   assert.equal(runInNewContext('ui.pendingAction.action.type',context),'TRANSFER');
+});
+
+test('单机更多面板可访问记录与设置，收起后仍可选牌',()=>{
+  const {context,nodes,handlers}=soloPage();
+  assert.match(nodes['#app'].innerHTML,/data-action="more"/);
+  handlers.click({target:{closest:()=>({dataset:{action:'more'}})}});
+  assert.equal(nodes['#modal'].open,true);
+  assert.match(nodes['#modal'].innerHTML,/data-action="history"/);
+  assert.match(nodes['#modal'].innerHTML,/data-screen="retry"/);
+  runInNewContext('closeModal(); openHand();',context);
+  assert.match(nodes['#modal'].innerHTML,/class="hand-cards"/);
 });

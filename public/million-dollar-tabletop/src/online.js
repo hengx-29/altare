@@ -2,9 +2,9 @@ import { createDemo, stepDemo, DEMO_CONVENTIONS } from "./demo.js";
 import { playerView } from "./player-view.js";
 import { ROLES, UNCERTAINTIES, ROLE_ORDER } from "./data.js";
 import { esc, cash, icon } from "./ui.js";
-import { header, homeView, lobbyView, tableView, handView, demoSettings, resultTable, actionDetails } from "./online-view.js";
+import { header, homeView, lobbyView, tableView, handView, demoSettings, resultTable, actionDetails, moreView, eventDetailView } from "./online-view.js";
 import { createTableAudio, installAudioControls } from "./audio.js";
-import { demoDelay } from "./experience.js";
+import { teachingDelay, phaseLesson, actionFeedback } from "./experience.js";
 import { RELEASE } from "./release.js";
 import { createMobileScreen } from "./mobile-screen.js";
 
@@ -39,6 +39,10 @@ const ui = {
   resumeAfterPanel: false,
   demoHold: 850,
   pendingAction: null,
+  teaching: true,
+  lesson: "",
+  seenPhases: new Set(),
+  feedback: null,
 };
 const mobileScreen = createMobileScreen(globalThis, {isActive: () => mode === "demo" || mode === "room"});
 function toast(text) {
@@ -63,14 +67,15 @@ function receive(next, { silent = false } = {}) {
     next.revision < snapshot.revision
   )
     return;
-  if (snapshot?.game && next.game) {
+  if (snapshot?.game && next.game && snapshot.code === next.code) {
+    ui.feedback = silent ? null : actionFeedback(snapshot.game,next.game);
     ui.delta = {};
     next.game.players.forEach((p, i) => {
       const before = snapshot.game.players[i]?.money;
       if (before !== undefined && p.money !== before)
         ui.delta[i] = p.money - before;
     });
-  }
+  } else {ui.feedback = null;ui.delta = {};}
   if (
     snapshot?.game?.phase !== next.game?.phase ||
     snapshot?.game?.round !== next.game?.round ||
@@ -84,13 +89,14 @@ function receive(next, { silent = false } = {}) {
   render();
 }
 function render() {
+  document.body?.classList.toggle("table-active",mode === "demo" || (mode === "room" && !!snapshot?.game));
   if (mode === "demo" || mode === "room") void mobileScreen.enter();
   else if (mobileScreen.status().entered) void mobileScreen.leave();
   if (mode === "demo") {
     const s = playerView(demo.game, ui.perspective);
     snapshot = null;
     app.innerHTML =
-      header("demo", true, s) +
+      header("demo", true, s, ui) +
       tableView(
         {
           game: s,
@@ -173,7 +179,11 @@ function advanceDemo() {
   const previous = demo.game;
   try {
     demo = stepDemo(demo);
-    ui.demoHold = demoDelay(previous, demo.game, ui.speed);
+    const first = !ui.seenPhases.has(demo.game.phase);
+    ui.lesson = ui.teaching && first ? phaseLesson(demo.game.phase) : "";
+    ui.demoHold = teachingDelay(previous, demo.game, ui.speed, ui.teaching ? ui.seenPhases : new Set([demo.game.phase]));
+    ui.seenPhases.add(demo.game.phase);
+    ui.feedback = actionFeedback(playerView(previous,ui.perspective),playerView(demo.game,ui.perspective));
     void sound.transition(playerView(previous, ui.perspective), playerView(demo.game, ui.perspective), { replace: ui.speed < 850 });
     ui.delta = {};
     demo.game.players.forEach((p, i) => {
@@ -203,7 +213,10 @@ function startDemo(count) {
   ui.selected = [];
   ui.busy = false;
   ui.error = null;
-  ui.demoHold = ui.speed;
+  ui.seenPhases = new Set([demo.game.phase]);
+  ui.lesson = ui.teaching ? phaseLesson(demo.game.phase) : "";
+  ui.feedback = null;
+  ui.demoHold = ui.speed + (ui.teaching ? 1800 : 0);
   closeModal();
   render();
   void sound.play({ sound: "deal", text: "自动演示开始，藏好底牌，准备行动。" }, { replace: true });
@@ -598,6 +611,16 @@ document.addEventListener("click", async (e) => {
   }
   if (action === "help") return help();
   if (action === "hand") return openHand();
+  if (action === "more") {
+    const current = currentTable();
+    if (current) openModal("更多功能",moreView(current,{...ui,demo:mode === "demo"}));
+    return;
+  }
+  if (action === "event-detail") {
+    if (mode === "demo") return openModal("完整动作说明",eventDetailView(currentTable().game,{...ui,narration:demo.narration}));
+    if (snapshot?.game) openModal("最近的公开动作",`<p>${esc(ui.feedback?.text || snapshot.game.log.at(-1)?.text || "尚无动作")}</p>`);
+    return;
+  }
   if (action === "negotiation" && snapshot?.game?.phase === "negotiation") return openModal("谈判与待处理交易", actionDetails(snapshot,ui),"negotiation");
   if (action === "decision" && snapshot?.game) {
     ui.panelKey = decisionKey(snapshot.game);
@@ -623,6 +646,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (action === "step-demo") {
+    if (ui.playing) return;
     advanceDemo();
     return;
   }
@@ -774,10 +798,23 @@ document.addEventListener("submit", async (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "demo-mode" && mode === "demo") {
+    ui.teaching = e.target.value !== "fast";
+    ui.speed = ui.teaching ? 850 : 300;
+    ui.lesson = ui.teaching ? phaseLesson(demo.game.phase) : "";
+    ui.seenPhases.add(demo.game.phase);
+    ui.demoHold = ui.speed + (ui.teaching ? 1800 : 0);
+    sound.cancel();
+    setModalContent("演示设置",demoSettings(currentTable().game,ui));
+    scheduleDemo();
+  }
   if (e.target.id === "demo-speed") {
     ui.speed = Number(e.target.value);
+    ui.teaching = ui.speed >= 850;
+    if (!ui.teaching) ui.lesson = "";
     ui.demoHold = ui.speed;
     sound.cancel();
+    setModalContent("演示设置",demoSettings(currentTable().game,ui));
     scheduleDemo();
   }
   if (e.target.id === "demo-perspective") {

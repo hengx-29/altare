@@ -1,6 +1,6 @@
 import { RELEASE } from "./release.js";
 import { createMobileScreen } from "./mobile-screen.js";
-import { actionOwners, turnInfo, roundRecap, PHASE_NAMES } from "./experience.js";
+import { actionOwners, turnInfo, roundRecap, actionFeedback, PHASE_NAMES } from "./experience.js";
 import { playerView } from "./player-view.js";
 import {
   createGame,
@@ -55,6 +55,7 @@ const ui = {
   modal: null,
   deltas: {},
   pendingDeck: null,
+  feedback: null,
 };
 let recovered = false;
 const mobileScreen = createMobileScreen(globalThis, {isActive: () => true});
@@ -189,6 +190,7 @@ function apply(action, { pump = true } = {}) {
     const before = game.players.map((p) => p.money);
     const previous = game;
     game = dispatch(game, action);
+    ui.feedback = actionFeedback(playerView(previous,Math.max(0,viewer())),playerView(game,Math.max(0,viewer())));
     if (["COMMIT","CLAIM","RESOLVE"].includes(action.type) && ["hand","decision"].includes(ui.modal)) closeModal();
     void sound.transition(previous, game);
     ui.selected = [];
@@ -268,7 +270,8 @@ async function pumpBots() {
     try {
       const previous = game;
       game = dispatch(game, action);
-    if (["COMMIT","CLAIM","RESOLVE"].includes(action.type) && ["hand","decision"].includes(ui.modal)) closeModal();
+      ui.feedback = actionFeedback(playerView(previous,Math.max(0,viewer())),playerView(game,Math.max(0,viewer())));
+      if (["COMMIT","CLAIM","RESOLVE"].includes(action.type) && ["hand","decision"].includes(ui.modal)) closeModal();
       void sound.transition(previous, game);
     } catch (e) {
       toast(e.message);
@@ -337,7 +340,7 @@ function renderSeats(pub) {
       const isYou =
         config.mode === "solo" ? i === config.human : i === ui.viewer;
       const delta = ui.deltas[i];
-      return `<div class="seat ${isYou ? "you" : ""} ${i === actor ? "actor" : ""}" style="--x:${positions[i][0]}%;--y:${positions[i][1]}%"><div class="seat-back ${all === 2 ? "double" : ""} ${exited ? "out" : ""}"><img src="./assets/card-back.svg" alt="${exited ? "退出牌" : "进出牌"}">${all === 2 ? '<img src="./assets/card-back.svg" alt="第二张进出牌">' : ""}</div><div><div class="seat-name">${esc(p.name)}${i === game.leader ? icon("crown", 12) : ""}${isYou ? '<span class="you-label">我</span>' : ""}</div><div class="seat-money">${cash(p.money)}<small>万</small></div><div class="seat-status">${status}</div></div>${game.phase !== "plan" && (reveals || claims) ? `<div class="seat-role">${reveals || claims}</div>` : ""}${delta ? `<span class="money-delta ${delta < 0 ? "negative" : ""}">${delta > 0 ? "+" : "−"}${cash(Math.abs(delta))}</span>` : ""}</div>`;
+      return `<div class="seat ${isYou ? "you" : ""} ${i === actor ? "actor" : ""} ${ui.feedback?.players.includes(i) ? "recent" : ""}" style="--x:${positions[i][0]}%;--y:${positions[i][1]}%"><div class="seat-back ${all === 2 ? "double" : ""} ${exited ? "out" : ""}"><img src="./assets/card-back.svg" alt="${exited ? "退出牌" : "进出牌"}">${all === 2 ? '<img src="./assets/card-back.svg" alt="第二张进出牌">' : ""}</div><div><div class="seat-name">${esc(p.name)}${i === game.leader ? icon("crown", 12) : ""}${isYou ? '<span class="you-label">我</span>' : ""}</div><div class="seat-money">${cash(p.money)}<small>万</small></div><div class="seat-status">${status}</div></div>${game.phase !== "plan" && (reveals || claims) ? `<div class="seat-role">${reveals || claims}</div>` : ""}${delta ? `<span class="money-delta ${delta < 0 ? "negative" : ""}">${delta > 0 ? "+" : "−"}${cash(Math.abs(delta))}</span>` : ""}</div>`;
     })
     .join("");
 }
@@ -505,7 +508,7 @@ function renderActions() {
     controls = button("decision",projected.declaration.owner === id ? "选择宣称" : "等待对方宣称",projected.declaration.owner === id);
   } else if (game.phase === "negotiation") {
     const tool = (act,glyph,label,disabled = false) => `<button class="icon-btn" data-action="${act}" aria-label="${label}" title="${label}" ${disabled ? "disabled" : ""}>${icon(glyph,18)}</button>`;
-    body = `<div class="deal-tools">${tool("negotiation","chat","谈判与发言")}${tool("bribe","users","提出退出交易")}${tool("transfer","arrow","当场转账")}${tool("withdraw","close","退出角色",ownTokens().every(t => t.withdrawn))}${config.mode === "hotseat" ? tool("switch","lock","切换操作者") : ""}</div><p>点击图标发言、交易或转账</p>`;
+    body = `<div class="deal-tools">${tool("negotiation","chat","谈判与发言")}${tool("bribe","users","提出退出交易")}${tool("transfer","arrow","当场转账")}${tool("withdraw","close","退出角色",ownTokens().every(t => t.withdrawn))}${config.mode === "hotseat" ? tool("switch","lock","切换操作者") : ""}</div>${ui.feedback?.text ? `<button class="event-copy recent-action" data-action="event-detail" title="查看最近的公开动作">${esc(ui.feedback.text)}</button>` : "<p>点击图标发言、交易或转账</p>"}`;
     controls = button("propose",game.leader === id ? "提议开始抢劫" : config.mode === "solo" ? "请首领发起投票" : "切换到首领发起投票");
   } else if (game.phase === "vote") {
     body = `<div class="vote-progress"><b>${Object.values(game.votes).filter(Boolean).length}</b> / ${Math.ceil(game.players.length/2)} 票赞成即可开抢</div>`;
@@ -561,11 +564,17 @@ function renderSidebar() {
     .map((e) => `<div class="activity-item ${e.kind}">${esc(e.text)}</div>`)
     .join("")}</div></section></aside>`;
 }
+function openMore() {
+  ui.modal = "more";
+  const tools = [["standings","chart","资产明细"],["history","clock","对局记录"],["briefing","info","本轮档案"],["rules","book","规则"],["new","plus","新对局"]];
+  modalShell("更多功能", `<div class="modal-body"><div class="more-tools">${tools.map(([action,glyph,label]) => `<button class="secondary-btn" data-action="${action}">${icon(glyph)}${label}</button>`).join("")}<button class="secondary-btn" data-audio="open">${icon("sound")}声音设置</button><button class="secondary-btn" data-screen="retry">${icon("expand")}全屏横屏</button><a class="secondary-btn" href="./play.html">${icon("home")}联机大厅</a><a class="secondary-btn" href="./play.html?mode=demo">${icon("play")}自动演示</a></div></div>`);
+}
 function render() {
+  document.body?.classList.toggle("table-active",true);
   void mobileScreen.enter();
   const pub = getPublicView(game), index = phaseIndex(), id = viewer();
   const tool = (act,glyph,label) => `<button class="icon-btn" data-action="${act}" aria-label="${label}" title="${label}">${icon(glyph,18)}</button>`;
-  app.innerHTML = `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><div class="brand-emblem">♠</div><div><div class="brand-name">百万美金</div><span class="brand-en">MILLIONS OF DOLLARS</span></div></a><button class="version-badge" data-action="release" aria-label="版本 ${RELEASE.version} 与更新说明">v${RELEASE.version}</button><div class="table-status"><span class="table-round">第 ${game.round} / 5 轮</span><div class="compact-phases">${PHASES.map((p,i) => `<span class="${i === index ? "active" : ""}">${p.name}</span>`).join("")}</div></div><nav class="top-nav" aria-label="主要导航"><a class="icon-btn" href="./play.html?mode=demo" aria-label="自动演示" title="自动演示">${icon("play",18)}</a><a class="icon-btn" href="./play.html" aria-label="联机大厅" title="联机大厅">${icon("home",18)}</a>${tool("new","plus","新对局")}</nav></header><main class="play-screen solo-screen"><div class="stage-layout"><section class="table-column" aria-label="公开牌桌">${renderBoard(pub)}<div class="table-caption"><span>${config.mode === "hotseat" ? "同屏轮流" : "单机练习"} · ${game.players.length} 人</span><span>首领 ${esc(game.players[game.leader].name)} · 5000 万即胜</span></div></section><aside class="action-column" aria-label="当前操作">${renderActions()}</aside></div><footer class="table-dock"><div class="dock-player"><span>${id >= 0 ? esc(game.players[id].name) : "私密交接中"}</span><b>${id >= 0 ? cash(game.players[id].money) + "万" : "—"}</b></div>${id >= 0 ? renderHandFold() : ""}<div class="dock-tools">${tool("standings","chart","资产明细")}${tool("history","clock","对局记录")}${tool("briefing","info","本轮档案")}<button class="icon-btn" data-audio="open" aria-label="声音设置" title="声音设置">${icon("sound",18)}</button>${tool("rules","book","规则")}</div></footer></main>`;
+  app.innerHTML = `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><div class="brand-emblem">♠</div><div><div class="brand-name">百万美金</div><span class="brand-en">MILLIONS OF DOLLARS</span></div></a><button class="version-badge" data-action="release" aria-label="版本 ${RELEASE.version} 与更新说明">v${RELEASE.version}</button><div class="table-status"><span class="table-round">第 ${game.round} / 5 轮</span><div class="compact-phases">${PHASES.map((p,i) => `<span class="${i === index ? "active" : ""}">${p.name}</span>`).join("")}</div></div><nav class="top-nav" aria-label="主要导航"><a class="icon-btn" href="./play.html?mode=demo" aria-label="自动演示" title="自动演示">${icon("play",18)}</a><a class="icon-btn" href="./play.html" aria-label="联机大厅" title="联机大厅">${icon("home",18)}</a>${tool("new","plus","新对局")}</nav></header><main class="play-screen solo-screen"><div class="stage-layout"><section class="table-column" aria-label="公开牌桌">${renderBoard(pub)}<div class="table-caption"><span>${config.mode === "hotseat" ? "同屏轮流" : "单机练习"} · ${game.players.length} 人</span><span>首领 ${esc(game.players[game.leader].name)} · 5000 万即胜</span></div></section><aside class="action-column" aria-label="当前操作">${renderActions()}</aside></div><footer class="table-dock"><div class="dock-player"><span>${id >= 0 ? esc(game.players[id].name) : "私密交接中"}</span><b>${id >= 0 ? cash(game.players[id].money) + "万" : "—"}</b></div>${id >= 0 ? renderHandFold() : ""}<div class="dock-tools">${tool("more","more","更多功能")}</div></footer></main>`;
   ensurePrivacy();
   if (modal.open && ["hand","decision","negotiation"].includes(ui.modal)) {
     const focusedRole = document.activeElement?.dataset?.role;
@@ -668,6 +677,7 @@ function replaceGame(next, nextConfig) {
   ui.claim = null;
   ui.target = null;
   ui.deltas = {};
+  ui.feedback = null;
   closeModal();
   save();
   render();
@@ -805,6 +815,8 @@ document.addEventListener("click", (event) => {
     return modalShell(action === "decision" ? "当前选择" : "谈判与发言", `<div class="modal-body">${renderActionDetails()}</div>`);
   }
   if (action === "hand") return openHand();
+  if (action === "more") return openMore();
+  if (action === "event-detail") return modalShell("最近的公开动作",`<div class="modal-body"><p>${esc(ui.feedback?.text || game.log.at(-1)?.text || "尚无动作")}</p></div>`);
   if (action === "standings") return modalShell("资产明细", `<div class="modal-body">${resultsTable()}</div>`);
   if (action === "rules") return openRules();
   if (action === "pending") return openPending();

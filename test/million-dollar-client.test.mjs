@@ -4,10 +4,11 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { createDemo, stepDemo } from '../public/million-dollar-tabletop/src/demo.js';
 import { playerView } from '../public/million-dollar-tabletop/src/player-view.js';
-import { handView, demoSettings, resultTable, actionDetails } from '../public/million-dollar-tabletop/src/online-view.js';
+import { handView, demoSettings, resultTable, actionDetails, moreView, eventDetailView } from '../public/million-dollar-tabletop/src/online-view.js';
 import { demoDelay } from '../public/million-dollar-tabletop/src/experience.js';
 import { RELEASE } from '../public/million-dollar-tabletop/src/release.js';
 import { createMobileScreen } from '../public/million-dollar-tabletop/src/mobile-screen.js';
+import * as experience from '../public/million-dollar-tabletop/src/experience.js';
 
 const script = (await readFile(new URL('../public/million-dollar-tabletop/src/online.js', import.meta.url), 'utf8'))
   .replace(/^import [^\n]+\n/gm, '');
@@ -31,7 +32,7 @@ async function page(href) {
     document: { querySelector: id => nodes[id] || null, addEventListener(type, handler) { handlers[type] = handler; } },
     window: { addEventListener() {} }, sessionStorage: { getItem() { return null; } },
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; }, clearTimeout(id) { timers.delete(id); }, esc: String, icon: () => '',
-    createMobileScreen, createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
+    ...experience, moreView, eventDetailView, createMobileScreen, createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
     header: () => '', homeView: () => '', lobbyView: () => '', tableView: () => '',
     createTableAudio: () => ({ transition(before,after) { soundEvents.push({before,after}); }, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
     fetch: async (input, options = {}) => {
@@ -160,6 +161,28 @@ test('演示设置改速和切换视角后，关闭弹窗恢复演示且手牌�
 });
 
 const clickAction = (handlers, action, extra = {}) => handlers.click({target:{closest:selector => selector === '[data-do]' ? {dataset:{do:action,...extra}} : null}});
+test('教学与快速切换、单步及动作详情保持当前演示与暂停状态',async()=>{
+  const {context,handlers,nodes,timers}=await page('https://games.example/million-dollar-tabletop/');
+  context.startDemo(6);
+  assert.match(runInNewContext('ui.lesson',context),/保证金|派遣/);
+  await clickAction(handlers,'more');
+  assert.equal(runInNewContext('ui.playing',context),false);
+  assert.match(nodes['#online-modal'].innerHTML,/demo-settings/);
+  await clickAction(handlers,'demo-settings');
+  handlers.change({target:{id:'demo-mode',value:'fast'}});
+  assert.equal(runInNewContext('ui.teaching',context),false);
+  assert.equal(runInNewContext('ui.speed',context),300);
+  context.closeModal();
+  assert.equal(runInNewContext('ui.playing',context),true);
+  await clickAction(handlers,'toggle-demo');
+  const before=runInNewContext('demo.step',context);
+  await clickAction(handlers,'step-demo');
+  assert.equal(runInNewContext('demo.step',context),before+1);
+  await clickAction(handlers,'event-detail');
+  assert.match(nodes['#online-modal'].innerHTML,/当前动作|秘密派遣/);
+  context.closeModal();assert.equal(runInNewContext('ui.playing',context),false);
+  assert.equal(timers.size,0);
+});
 test('谈判面板随快照更新，过期交易按钮消失，阶段变化自动收起', async () => {
   const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
   let d=createDemo(6);while(d.game.phase!=='negotiation')d=stepDemo(d);
