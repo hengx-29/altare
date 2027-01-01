@@ -58,6 +58,12 @@ function isInsidePublic(filePath) {
 
 const server = createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
+  if (publicDir===publicRoot && request.url.startsWith('/_altare/')) {
+    try {
+      const {serveHub}=await import('./hub/http.mjs');
+      if(await serveHub(request,response,new URL(request.url,'http://localhost'),{rootDir:import.meta.dirname,includeHome:false}))return;
+    } catch(error) {console.error('读取大厅失败:',error.message);return sendText(response,500,'大厅暂不可用');}
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.setHeader('Allow', 'GET, HEAD');
     return sendText(response, 405, 'Method Not Allowed');

@@ -110,7 +110,7 @@
         <div class="options full">
           <label><input type="checkbox" name="isDefault">设为默认项目</label>
           <label><input type="checkbox" name="autoStart">随后台自动启动</label>
-          <small>默认项目始终随 npm start 启动，首页转发到其服务端口。</small>
+          <small>默认项目始终随后台启动；网站首页统一显示游戏大厅。</small>
         </div>
         <p class="error full" id="form-error" role="alert"></p>
       </div>
@@ -125,7 +125,7 @@
   <dialog id="guide" aria-labelledby="guide-title">
     <div class="dialog-title row"><h2 id="guide-title">使用说明</h2><button data-close aria-label="关闭"><span data-i="close"></span></button></div>
     <div class="message">
-      <h3>默认项目</h3><p>执行 <code>npm start</code> 时，默认项目和其他勾选自动启动的项目会一起启动。切换默认项目后，首页立即指向新项目；如果它尚未运行，请点击启动。</p>
+      <h3>默认项目</h3><p>执行 <code>npm start</code> 时，默认项目和其他勾选自动启动的项目会一起启动。默认设置保留自动启动优先级；网站首页始终显示游戏大厅，游戏通过各自地址访问。</p>
       <h3>静态项目</h3><p>将项目放在 <code>public/文件夹名/index.html</code>，控制台会自动扫描。点击“启动”，运行后再点标题打开项目。停止后，原地址也无法访问。</p>
       <p>移出文件夹后，项目会停止并从列表隐藏，配置和日志保留。放回同名目录后可重新启动。</p>
       <h3>手动添加其他服务</h3><p>先在服务器准备好项目目录和依赖，再填写启动命令。端口会以 <code>PORT</code> 传入，服务需要监听对应的本机端口。无端口项目只检查进程是否存活。</p>

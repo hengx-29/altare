@@ -120,7 +120,7 @@ test('控制台扫描 public 一级目录，新增自动启动且手动停止后
   assert.equal(restored.port, project.port);
 });
 
-test('两款游戏独立启停，固定路由不随默认首页切换，管理台保持可用', async (t) => {
+test('大厅不随默认项目切换或停止，游戏独立启停且管理台保持可用', async (t) => {
   const { manager, url, call } = await setup(t);
   const start = manager.startAutomatic();
   const home = await readFile(join(rootDir, 'public/Hurricane-Sonic-3D/index.html'));
@@ -132,7 +132,8 @@ test('两款游戏独立启停，固定路由不随默认首页切换，管理�
     assert.equal(response.status, 200, path);
     assert.ok(Buffer.from(await response.arrayBuffer()).equals(expected), path);
   }
-  await checkPage('/?from=test', home);
+  const hub = await readFile(join(rootDir,'hub/index.html'));
+  await checkPage('/?from=test', hub);
   assert.equal((await start).succeeded, 2);
   await checkPage('/Hurricane-Sonic-3D/', home);
   await checkPage('/p/Hurricane-Sonic-3D/', home);
@@ -161,15 +162,35 @@ test('两款游戏独立启停，固定路由不随默认首页切换，管理�
   const head = await fetch(url + '/p/jimao/', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(Number(head.headers.get('content-length')), cats.length);
-  await checkPage('/', home);
+  await checkPage('/', hub);
   assert.equal((await call('/projects/jimao', 'PUT', { isDefault: true })).status, 200);
-  await checkPage('/', cats);
+  await checkPage('/', hub);
   await checkPage('/Hurricane-Sonic-3D/', home);
   assert.equal((await call('/projects/jimao/stop', 'POST', {})).status, 200);
-  assert.equal((await fetch(url)).status, 503);
+  await checkPage('/', hub);
   assert.equal((await fetch(url + '/jimao/')).status, 503);
   await checkPage('/p/Hurricane-Sonic-3D/', home);
   assert.equal((await fetch(url + '/admin')).status, 200);
+});
+
+test('匿名大厅目录动态更新且不泄漏管理配置，停止游戏不被目录自动重启',async t=>{
+  const {manager,url,publicDir}=await setup(t,{anonymous:true});
+  await manager.startAutomatic();
+  const list=async()=>{const r=await fetch(url+'/_altare/games.json');assert.equal(r.status,200);return(await r.json()).games;};
+  let games=await list();assert.equal(games.length,2);
+  assert.deepEqual(Object.keys(games[0]).sort(),['id','name','description','href','status','art'].sort());
+  assert.doesNotMatch(JSON.stringify(games),/command|cwd|activePort|startedAt|TOKEN/);
+  assert.equal((await fetch(url+'/admin/api/projects')).status,401);
+  manager.scanOptions.preferredPorts.push(await freePort());
+  await mkdir(join(publicDir,'new-game'));await writeFile(join(publicDir,'new-game','index.html'),'<title>新增游戏</title>');
+  games=await list();const game=games.find(g=>g.name==='新增游戏');assert.ok(game);assert.equal(game.status,'running');
+  await manager.action(game.id,'stop');assert.equal((await list()).find(g=>g.id===game.id).status,'stopped');
+  assert.equal((await fetch(url+game.href)).status,503);
+  await rm(join(publicDir,'new-game','index.html'));assert.equal((await list()).length,2);
+  assert.equal((await fetch(url+'/_altare/games.json',{method:'POST'})).status,405);
+  assert.equal((await fetch(url+'/_altare/http.mjs')).status,404);
+  assert.equal((await fetch(url+'/unknown-game/')).status,404);
+  const head=await fetch(url+'/',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
 });
 
 test('后台样式和脚本各自按文件内容生成版本号，换码不改变资源地址', async (t) => {
