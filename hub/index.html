@@ -10,15 +10,14 @@
   <script type="module" src="/_altare/app.js"></script>
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"><div id="backdrop"></div></div>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Altare 游戏大厅"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M3 29 16 6q2-4 4 0l13 23H23l-5-9-5 9Z" fill="currentColor"/></svg><span>Altare</span></a>
-    <nav aria-label="大厅导航"><button class="nav active" id="all-games" type="button">游戏</button><button class="nav" id="library" type="button">游戏库</button></nav>
+    <nav aria-label="大厅导航"><button class="nav" id="library" type="button" aria-pressed="false">游戏库</button></nav>
     <div class="top-tools"><button id="search-toggle" class="icon-button" aria-label="搜索游戏" title="搜索游戏"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></button><a class="icon-button" href="/admin" aria-label="项目管理" title="项目管理"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M8 3v8m8 2v8"/></svg></a><time id="clock"></time><span class="avatar" aria-hidden="true">A</span></div>
   </header>
   <main>
     <section class="shelf" aria-label="选择游戏"><div class="library-heading"><h1 id="library-title">你的游戏</h1><span id="game-count"></span></div><div class="search-row" id="search-row" hidden><label for="query">搜索游戏</label><input id="query" type="search" placeholder="输入游戏名称" autocomplete="off"><button id="search-close" type="button" aria-label="关闭搜索">×</button></div><div class="game-rail" id="games" aria-label="游戏列表" aria-busy="true"></div><p id="catalog-message" role="status">正在载入游戏…</p><button id="retry" type="button" hidden>重新载入</button></section>
-    <section class="feature" id="feature" aria-labelledby="game-title" hidden><div class="game-copy"><p class="eyebrow" id="game-kind"></p><h2 id="game-title"></h2><p class="description" id="description"></p><div class="feature-actions"><a id="launch" class="launch" href="#">进入游戏 <span aria-hidden="true">›</span></a><span class="game-status" id="game-status"></span></div></div><div class="feature-caption" aria-hidden="true"><span>ALTARE COLLECTION</span><i></i><b id="feature-number">01</b></div></section>
+    <div class="game-actions" id="game-actions" hidden><a id="launch" class="launch" href="#">进入游戏 <span aria-hidden="true">›</span></a><span class="game-status" id="game-status"></span></div>
     <noscript><p class="noscript">请启用 JavaScript 以查看游戏大厅。<a href="/admin">项目管理</a></p></noscript>
   </main>
 </body>

@@ -1,15 +1,14 @@
-import {renderTiles,artwork,isPlayable,safeRoute,shortTitle,kind} from './catalog.js';
+import {renderTiles,isPlayable,safeRoute} from './catalog.js';
 const $=s=>document.querySelector(s);
-const rail=$('#games'),feature=$('#feature'),message=$('#catalog-message'),query=$('#query');
+const rail=$('#games'),actions=$('#game-actions'),message=$('#catalog-message'),query=$('#query');
 let games=[],selected=null,busy=false;
 const visible=()=>games.filter(g=>g.name.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase()));
 const status={running:'正在运行',available:'随时开始',starting:'正在启动',stopping:'正在停止',stopped:'暂未运行',failed:'暂不可用'};
 function select(id,{focus=false}={}) {
   const list=visible(),game=list.find(g=>g.id===id);if(!game)return;selected=id;
   for(const tile of rail.querySelectorAll('[data-game]')){const active=tile.dataset.game===id;tile.classList.toggle('selected',active);tile.setAttribute('aria-pressed',String(active));if(active){tile.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});if(focus)tile.focus({preventScroll:true});}}
-  feature.hidden=false;$('#game-title').textContent=shortTitle(game);$('#description').textContent=game.description;$('#game-kind').textContent=kind(game);$('#game-status').textContent=status[game.status]||'暂不可用';
-  $('#feature-number').textContent=String(games.indexOf(game)+1).padStart(2,'0');
-  $('#backdrop').style.backgroundImage=`url("${artwork(game)}")`;
+  actions.hidden=false;$('#game-status').textContent=status[game.status]||'暂不可用';
+  $('#launch').setAttribute('aria-label','进入游戏：'+game.name);
   const launch=$('#launch'),href=safeRoute(game.href),enabled=isPlayable(game)&&!!href;launch.classList.toggle('disabled',!enabled);launch.setAttribute('aria-disabled',String(!enabled));launch.tabIndex=enabled?0:-1;
   if(enabled)launch.setAttribute('href',href);else launch.removeAttribute('href');
 }
@@ -17,8 +16,8 @@ function render() {
   const list=visible(),focusId=document.activeElement?.dataset.game;
   if(!list.some(g=>g.id===selected))selected=list[0]?.id;
   rail.innerHTML=renderTiles(list,selected);rail.setAttribute('aria-busy','false');$('#game-count').textContent=games.length+' 款游戏';
-  message.hidden=!!list.length;message.textContent=games.length?'没有找到这款游戏':'游戏库暂时为空';feature.hidden=!list.length;
-  if(list.length)select(selected,{focus:!!focusId});else $('#backdrop').style.backgroundImage='';
+  message.hidden=!!list.length;message.textContent=games.length?'没有找到这款游戏':'游戏库暂时为空';actions.hidden=!list.length;
+  if(list.length)select(selected,{focus:!!focusId});
 }
 async function load() {
   if(busy)return;busy=true;try{const response=await fetch('/_altare/games.json',{cache:'no-store'});if(!response.ok)throw Error();const data=await response.json();if(!Array.isArray(data.games))throw Error();games=data.games;render();$('#retry').hidden=true;}
@@ -39,7 +38,7 @@ rail.addEventListener('keydown',event=>{const list=visible(),i=list.findIndex(g=
 $('#launch').addEventListener('click',event=>{if(event.currentTarget.getAttribute('aria-disabled')==='true')event.preventDefault();});
 function showSearch(show){$('#search-row').hidden=!show;if(show)query.focus();else{query.value='';render();$('#search-toggle').focus();}}
 $('#search-toggle').addEventListener('click',()=>showSearch($('#search-row').hidden));$('#search-close').addEventListener('click',()=>showSearch(false));query.addEventListener('input',render);query.addEventListener('keydown',e=>{if(e.key==='Escape')showSearch(false);});
-function setLibrary(value){document.body.classList.toggle('library',value);$('#library').classList.toggle('active',value);$('#all-games').classList.toggle('active',!value);$('#library-title').textContent=value?'全部游戏':'你的游戏';}
-$('#library').addEventListener('click',()=>setLibrary(true));$('#all-games').addEventListener('click',()=>setLibrary(false));$('#retry').addEventListener('click',load);
+function setLibrary(value){document.body.classList.toggle('library',value);$('#library').classList.toggle('active',value);$('#library').setAttribute('aria-pressed',String(value));$('#library-title').textContent=value?'全部游戏':'你的游戏';}
+$('#library').addEventListener('click',()=>setLibrary(!document.body.classList.contains('library')));$('#retry').addEventListener('click',load);
 function clock(){$('#clock').textContent=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());}clock();setInterval(clock,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load();});setInterval(()=>{if(!document.hidden)void load();},20000);void load();

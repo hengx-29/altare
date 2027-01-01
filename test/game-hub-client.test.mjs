@@ -11,9 +11,9 @@ async function page(){
   const context={...catalog,URL,Intl,Date,matchMedia:()=>({matches:true}),setInterval(fn){intervals.push(fn);},document:{body:node(),hidden:false,querySelector:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},addEventListener(k,fn){handlers[k]=fn;}},fetch:async()=>Response.json({games:entries})};
   runInNewContext(script,context);await new Promise(r=>setImmediate(r));return {context,nodes,intervals,handlers};
 }
-test('大厅目录文本转义，封面白名单与访问路径限制有效',()=>{
+test('大厅文字卡片转义且不含背景图片，访问路径限制有效',()=>{
   const html=catalog.renderTiles([{id:'" onclick="x',name:'<img onerror=x>',art:'../../private',status:'failed'}]);
-  assert.doesNotMatch(html,/<img onerror| onclick="x/);assert.match(html,/covers[/]generic.svg/);
+  assert.doesNotMatch(html,/<img| onclick="x|covers\//);assert.match(html,/&lt;img onerror=x&gt;/);
   for(const path of ['//evil.example/','https://evil/','/a\\b/','/a/?x','/a/#x'])assert.equal(catalog.safeRoute(path),null);
   assert.equal(catalog.safeRoute('/%E6%B8%B8%E6%88%8F/'),'/%E6%B8%B8%E6%88%8F/');
 });
@@ -22,7 +22,9 @@ test('大厅点击、键盘和触摸切换选择，停止游戏不能进入，�
   assert.equal(launch.getAttribute('href'),'/a/');
   rail.handlers.click({target:{closest:()=>({dataset:{game:'b'}})}});assert.equal(launch.getAttribute('href'),undefined);assert.equal(launch.getAttribute('aria-disabled'),'true');
   rail.handlers.keydown({key:'ArrowRight',preventDefault(){}});assert.equal(launch.getAttribute('href'),'/c/');
-  rail.handlers.touchstart({touches:[{clientX:100,clientY:50}]});rail.handlers.touchend({changedTouches:[{clientX:180,clientY:55}]});assert.equal(nodes.get('#game-title').textContent,'百万美金');
+  rail.handlers.touchstart({touches:[{clientX:100,clientY:50}]});rail.handlers.touchend({changedTouches:[{clientX:180,clientY:55}]});assert.equal(launch.getAttribute('aria-label'),'进入游戏：Beta');
+  assert.ok(!nodes.has('#backdrop'));assert.ok(!nodes.has('#description'));assert.ok(!nodes.has('#all-games'));
+  const library=nodes.get('#library');library.handlers.click();assert.equal(library.getAttribute('aria-pressed'),'true');library.handlers.click();assert.equal(library.getAttribute('aria-pressed'),'false');
   const query=nodes.get('#query');query.value='Gamma';query.handlers.input();assert.equal(launch.getAttribute('href'),'/c/');
-  context.fetch=async()=>Response.json({games:[]});await intervals[1]();await new Promise(r=>setImmediate(r));assert.equal(nodes.get('#feature').hidden,true);
+  context.fetch=async()=>Response.json({games:[]});await intervals[1]();await new Promise(r=>setImmediate(r));assert.equal(nodes.get('#game-actions').hidden,true);
 });

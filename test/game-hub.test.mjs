@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, writeFile, rm, cp } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
+
+test('两个首页保持一致且移除游戏标签、背景与介绍区',async()=>{
+  const page=await readFile(new URL('../hub/index.html',import.meta.url),'utf8');
+  assert.equal(await readFile(new URL('../public/index.html',import.meta.url),'utf8'),page);
+  assert.doesNotMatch(page,/id="(?:all-games|backdrop|feature|game-kind|game-title|description)"/);
+  assert.match(page,/id="library"/);assert.match(page,/id="launch"/);
+});
 
 test('公开目录只含游戏展示字段，排除手工服务，路径来自扫描目录', async () => {
   const { publicGames } = await import('../lib/game-catalog.mjs');
