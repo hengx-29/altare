@@ -1,4 +1,4 @@
-import { ROLES, LOOT_CARDS, PHASES, provenanceLabel } from "./data.js";
+import { ROLES, ROLE_ORDER, LOOT_CARDS, PHASES, provenanceLabel } from "./data.js";
 export const esc = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -14,12 +14,22 @@ export function tableLayout({mode, round, index, player, board, message, operati
   return `<main class="play-screen table-layout ${mode}-screen"><section class="round-steps" data-region="steps" aria-label="对局步骤"><ol>${steps}</ol><span class="round-label">第 ${round} / 5 轮</span></section><section class="table-dock player-strip" data-region="player" aria-label="资产与手牌">${player}</section><div class="stage-layout"><section class="table-column" data-region="table" aria-label="公开牌桌">${board}</section><aside class="action-column" data-region="message" aria-label="消息">${message}</aside><footer class="operation-panel" data-region="operations" aria-label="当前操作">${operations}</footer></div></main>`;
 }
 // 公开牌桌共用同一结构，角色匿名展示与个人席位保持分离。
-export function tableSurface({seats, cards, loot, pool, round, practice = false, note, callout = "", ribbon = "", dealing = false}) {
+export function heistEventIcons({phase, heistStep, enabledRoles}) {
+  if (phase !== "heist") return "";
+  const events = [...ROLE_ORDER, "payout"];
+  return `<section class="heist-events" aria-label="抢劫事件顺序"><h2 class="zone-caption">事件顺序</h2><ol class="heist-event-icons">${events.map((event,i) => {
+    const active = event === "payout" || enabledRoles.includes(event);
+    const name = event === "payout" ? "分赃" : ROLES[event].name;
+    const label = `${i+1}. ${name}${!active ? " · 本局未启用" : ""} · 点击查看详情`;
+    return `<li><button type="button" class="heist-event-icon ${!active ? "inactive" : i === heistStep ? "current" : i < heistStep ? "past" : ""}" data-action="heist-event" data-do="heist-event" data-event="${event}" aria-label="${label}" title="${label}"${active && i === heistStep ? ' aria-current="step"' : ""} style="--role:${ROLES[event]?.color || "#d7bc82"}">${event === "payout" ? icon("cash",22) : roleIcon(event,22)}</button></li>`;
+  }).join("")}</ol></section>`;
+}
+export function tableSurface({seats, cards, loot, pool, round, practice = false, note, callout = "", events = "", dealing = false}) {
   const row = (upper) => {
     const items = seats.filter(s => (s.y < 50) === upper).sort((a,b) => a.x - b.x);
     return `<div class="table-seats ${upper ? "upper-seats" : "lower-seats"}" style="--seat-count:${items.length}" aria-label="${upper ? "上方" : "下方"}玩家">${items.map(s => s.html).join("")}</div>`;
   };
-  return `<div class="felt-table arranged-table ${seats.length >= 7 ? "dense" : ""}">${row(true)}<div class="heist-center"><section class="dispatch-zone" aria-label="抢劫人员"><h2 class="zone-caption">抢劫人员</h2><div class="dispatch-row ${dealing ? "dealing" : ""}">${cards}</div><div class="zone-note">${esc(note)}</div>${callout}${ribbon}</section><section class="spoils-zone" aria-label="赃款与行动目标"><h2 class="zone-caption">赃款</h2><div class="spoils-row"><button type="button" class="table-deck" data-action="loot" data-do="loot" aria-label="查看本轮赃物牌详情">${lootCard(loot)}<div class="deck-caption">${practice ? "教学赃物牌" : "行动目标"} ${round} / 5 · 点击放大</div></button><div class="spoils-info"><div class="loot-summary"><b>${esc(loot.name)}</b><span>基础赃款 ${cash(loot.amount)}万</span>${Object.entries(loot.bonuses || {}).map(([r,n]) => `<span>${ROLES[r].name}幸存 +${cash(n)}万</span>`).join("")}</div><div class="table-cash">${cashStack()}<div class="pot-total"><div class="pot-label">公共现金池</div><div class="pot-value">${cash(pool)}<small>万</small></div></div></div></div></div></section></div>${row(false)}</div>`;
+  return `<div class="felt-table arranged-table ${seats.length >= 7 ? "dense" : ""}">${row(true)}<div class="heist-center"><section class="dispatch-zone" aria-label="抢劫人员"><h2 class="zone-caption">抢劫人员</h2><div class="dispatch-row ${dealing ? "dealing" : ""}">${cards}</div><div class="zone-note">${esc(note)}</div>${callout}</section><section class="spoils-zone" aria-label="赃款与行动目标"><h2 class="zone-caption">赃款</h2><div class="spoils-row"><button type="button" class="table-deck" data-action="loot" data-do="loot" aria-label="查看本轮赃物牌详情">${lootCard(loot)}<div class="deck-caption">${practice ? "教学赃物牌" : "行动目标"} ${round} / 5 · 点击放大</div></button><div class="table-cash">${cashStack()}<div class="pot-total"><div class="pot-label">公共现金池</div><div class="pot-value">${cash(pool)}<small>万</small></div></div></div></div></section>${events}</div>${row(false)}</div>`;
 }
 const paths = {
   cash: "M2 6h20v12H2zM8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0M5 9v6m14-6v6",

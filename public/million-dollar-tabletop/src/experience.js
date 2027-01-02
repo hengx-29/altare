@@ -4,20 +4,26 @@ import { ROLES, ROLE_ORDER } from "./data.js";
 export function heistOrderView(s) {
   return `<section class="heist-guide"><p>从上到下依次行动；轮到你时必须如实亮牌，同角色一起淘汰。</p><ol class="heist-order">${ROLE_ORDER.map((role,i) => `<li class="${!s.enabledRoles.includes(role) ? "inactive" : i === s.heistStep ? "current" : ""}"><b class="order-number">${i+1}</b><div><h3>${ROLES[role].name}${!s.enabledRoles.includes(role) ? " · 本局未启用" : ""}</h3><p>${ROLES[role].description}</p></div></li>`).join("")}</ol><p class="notice">角色行动结束后：检查技术员独存 → 幸存奖励入池 → 按幸存角色分赃，每份向上凑整至100万。</p></section>`;
 }
+export function heistEventView(s, event) {
+  if (event === "payout") return `<section class="heist-guide"><h3>7. 分赃</h3><p>所有角色行动结束后，先检查是否只有技术员幸存；技术员独存时失去500万，中央赃款全部丢弃。</p><p>否则，按赃物牌为幸存角色追加奖励至公共池，再按幸存角色平分，每份向上凑整至100万，由储备现金补差。三人局每个幸存角色分别计一份。</p></section>`;
+  if (!ROLE_ORDER.includes(event)) return heistOrderView(s);
+  const index = ROLE_ORDER.indexOf(event), enabled = s.enabledRoles.includes(event);
+  return `<section class="heist-guide"><h3>${index+1}. ${ROLES[event].name}</h3><p>${!enabled ? "本局未启用此角色。" : index === s.heistStep ? "当前行动。" : index < s.heistStep ? "本步骤已完成。" : "尚未轮到此步骤。"}</p><p>${ROLES[event].description}</p><p>轮到该角色时必须如实亮牌，同角色有两人或更多时全部淘汰；暴徒即使被淘汰仍可发动取钱能力。</p></section>`;
+}
 export function winnerView(s) {
   const winner = s.players[s.winner];
   if (!winner) return "";
   const ranking = [...s.players].sort((a,b) => b.money-a.money || (a.id === s.winner ? -1 : b.id === s.winner ? 1 : a.id-b.id));
   return `<section class="victory-panel">${icon("crown",40)}<p>本局获胜者</p><h3>${esc(winner.name)}</h3><strong>${cash(winner.money)}<small>万美金</small></strong><p>${winner.money >= 50 ? "率先达到5000万，立即获胜" : "五轮结束，按资产排名；平手按首领起顺时针判定"}</p><ol class="victory-ranking">${ranking.map((p,i) => `<li class="${p.id === s.winner ? "winner" : ""}"><span>${i+1}. ${esc(p.name)}</span><b>${cash(p.money)}万</b></li>`).join("")}</ol></section>`;
 }
-// 每轮只自动弹一次；重复快照与重绘不会再次打断玩家。
+// 终局只自动弹一次；抢劫顺序由牌桌图标按需打开。
 export function stageNotice(s, seen) {
-  const kind = s.phase === "heist" ? "heist-order" : s.phase === "gameover" ? "victory" : null;
+  const kind = s.phase === "gameover" ? "victory" : null;
   if (!kind) return null;
   const key = kind + ":" + s.round;
   if (seen.has(key)) return null;
   seen.add(key);
-  return {kind, title:kind === "victory" ? "本局获胜者" : "抢劫开始 · 事件顺序", body:kind === "victory" ? winnerView(s) : heistOrderView(s)};
+  return {kind, title:"本局获胜者", body:winnerView(s)};
 }
 
 export const PHASE_NAMES = Object.freeze({plan:"秘密派遣",declarations:"宣称身份",negotiation:"自由谈判",vote:"全员表决",heist:"角色行动",payout:"分赃结算",summary:"本轮完成",gameover:"全局结束"});

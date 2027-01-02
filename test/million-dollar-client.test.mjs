@@ -58,32 +58,37 @@ async function page(href) {
   return { context, calls, nodes, soundEvents, handlers, timers, panelFeedback };
 }
 
-test('抢劫开始自动弹辅助顺序，演示暂停且关闭后继续，同轮重绘不重复弹出',async()=>{
+test('抢劫开始不弹窗，点击事件图标才暂停演示并显示对应详情',async()=>{
   const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
   context.startDemo(6);
   for(let i=0;i<100 && runInNewContext('demo.game.phase',context)!=='heist';i++) context.advanceDemo();
   assert.equal(runInNewContext('demo.game.phase',context),'heist');
-  assert.equal(nodes['#online-modal'].open,true);
-  assert.match(nodes['#online-modal'].innerHTML,/抢劫开始 · 事件顺序/);
-  const html=nodes['#online-modal'].innerHTML;
-  let last=-1;
-  for(const name of ['技术员','怪盗','暴徒','欺诈师','智囊','司机']) {const pos=html.indexOf('<h3>'+name);assert.ok(pos>last);last=pos;}
-  assert.match(html,/智囊 · 本局未启用/);
+  assert.equal(nodes['#online-modal'].open,false);
+  assert.equal(runInNewContext('ui.playing',context),true);
+  await clickAction(handlers,'heist-event',{event:'thief'});
+  assert.match(nodes['#online-modal'].innerHTML,/<h3>2. 怪盗</);
+  assert.match(nodes['#online-modal'].innerHTML,/500万/);
   assert.equal(runInNewContext('ui.playing',context),false);
   await clickAction(handlers,'close');
   assert.equal(runInNewContext('ui.playing',context),true);
   context.render();assert.equal(nodes['#online-modal'].open,false);
+  await clickAction(handlers,'heist-event',{event:'mastermind'});
+  assert.match(nodes['#online-modal'].innerHTML,/本局未启用此角色/);
+  await clickAction(handlers,'close');
+  await clickAction(handlers,'heist-event',{event:'payout'});
+  assert.match(nodes['#online-modal'].innerHTML,/<h3>7. 分赃</);
+  assert.match(nodes['#online-modal'].innerHTML,/向上凑整/);
+  await clickAction(handlers,'close');
 });
 
-test('联机重复快照只弹一次抢劫提示，结束自动弹获胜者，关闭可重新查看',async()=>{
+test('联机抢劫快照不自动弹提示，结束自动弹获胜者，关闭可重新查看',async()=>{
   const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
   let d=createDemo(4);
   for(let i=0;i<100 && d.game.phase!=='heist';i++)d=stepDemo(d);
   const projected=playerView(d.game,0);
   context.next={code:'123456',revision:1,self:0,host:0,game:projected,members:[],offers:[]};
   runInNewContext('mode="room";receive(next);',context);
-  assert.match(nodes['#online-modal'].innerHTML,/抢劫开始/);
-  await clickAction(handlers,'close');
+  assert.equal(nodes['#online-modal'].open,false);
   runInNewContext('receive(next);',context);
   assert.equal(nodes['#online-modal'].open,false);
   const won=structuredClone(projected);won.phase='gameover';won.winner=0;won.players[0].money=50;won.players[0].name='<获胜者>';
@@ -98,16 +103,21 @@ test('联机重复快照只弹一次抢劫提示，结束自动弹获胜者，�
   assert.equal(nodes['#online-modal'].open,false,'远端房主重开后关闭旧胜利弹窗');
 });
 
-test('联机投票面板打开时，抢劫快照立即切换为事件顺序',async()=>{
-  const {context,nodes}=await page('https://games.example/million-dollar-tabletop/');
+test('联机投票面板在进入抢劫时收起，事件详情点击打开且随步骤更新',async()=>{
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
   let d=createDemo(4);
   while(d.game.phase!=='vote') d=stepDemo(d);
   context.next={code:'123456',revision:1,self:0,host:0,game:playerView(d.game,0),members:[],offers:[]};
   runInNewContext('mode="room";receive(next);ui.panelKey=decisionKey(next.game);openModal("当前选择","投票","decision");',context);
   while(d.game.phase!=='heist') d=stepDemo(d);
   context.receive({...context.next,revision:2,game:playerView(d.game,0)});
-  assert.equal(nodes['#online-modal'].open,true);
-  assert.match(nodes['#online-modal'].innerHTML,/抢劫开始 · 事件顺序/);
+  assert.equal(nodes['#online-modal'].open,false);
+  await clickAction(handlers,'heist-event',{event:'thief'});
+  assert.match(nodes['#online-modal'].innerHTML,/<h3>2. 怪盗</);
+  context.receive({...context.next,revision:3,game:{...playerView(d.game,0),heistStep:2}});
+  assert.match(nodes['#online-modal'].innerHTML,/本步骤已完成/);
+  context.receive({...context.next,revision:4,game:{...playerView(d.game,0),phase:'payout'}});
+  assert.equal(nodes['#online-modal'].open,false);
 });
 
 test('赃物详情取当前牌实际金额与奖励，包含用户导入牌',async()=>{

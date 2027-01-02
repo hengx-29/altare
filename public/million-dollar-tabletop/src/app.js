@@ -1,7 +1,7 @@
 import { RELEASE } from "./release.js";
 import { catalogView, cardDetail } from "./card-catalog.js";
 import { createMobileScreen } from "./mobile-screen.js";
-import { actionOwners, turnInfo, roundRecap, actionFeedback, phaseLesson, PHASE_NAMES, stageNotice, heistOrderView, winnerView } from "./experience.js";
+import { actionOwners, turnInfo, roundRecap, actionFeedback, phaseLesson, PHASE_NAMES, stageNotice, heistOrderView, heistEventView, winnerView } from "./experience.js";
 import { playerView } from "./player-view.js";
 import {
   createGame,
@@ -31,6 +31,7 @@ import {
   icon,
   roleCard,
   tableSurface,
+  heistEventIcons,
   lootDetailView,
   participationCards,
   emptyCard,
@@ -397,7 +398,7 @@ function renderBoard(pub) {
   return tableSurface({seats:renderSeats(pub), cards:boardCards, loot:game.loot, pool:game.pool, round:game.round, practice:game.deckType === "verified-practice", note:info,
     dealing:hasCards && game.phase === "declarations" && game.declarationIndex === 0,
     callout:game.phase === "heist" ? `<div class="table-callout"><span class="coin">${ROLES[ROLE_ORDER[game.heistStep]].symbol}</span>${ROLES[ROLE_ORDER[game.heistStep]].name}，请站出来</div>` : "",
-    ribbon:["heist", "payout", "summary"].includes(game.phase) ? `<div class="ability-ribbon">${ROLE_ORDER.map((r, i) => `<span class="ability-dot ${i === game.heistStep ? "current" : ""} ${i < game.heistStep ? "past" : ""}" title="${ROLES[r].name}" style="--role:${ROLES[r].color}">${ROLES[r].symbol}</span>`).join("")}</div>` : ""});
+    events:heistEventIcons(game)});
 }
 function actionBar(title, description, buttons, number = phaseIndex() + 1) {
   return `<div class="action-bar"><div class="action-status"><span class="action-number">${number}</span><div><div class="action-title">${title}</div><div class="action-description">${description}</div></div></div>${buttons}</div>`;
@@ -599,7 +600,7 @@ function render() {
     ui.modal = notice.kind;
     modalShell(notice.title, '<div class="modal-body">'+notice.body+'</div>');
   } else if (modal.open && ui.modal === "heist-order") {
-    if (game.phase === "heist") modalShell("抢劫事件顺序", '<div class="modal-body">'+heistOrderView(game)+'</div>');
+    if (game.phase === "heist") modalShell("抢劫事件顺序", '<div class="modal-body">'+heistEventView(game,ui.heistEvent)+'</div>');
     else closeModal();
   } else if (modal.open && ui.modal === "loot") {
     modalShell("本轮赃物牌", '<div class="modal-body">'+lootDetailView(game.loot)+'</div>');
@@ -849,7 +850,8 @@ document.addEventListener("click", (event) => {
   }
   if (action === "hand") return openHand();
   if (action === "loot") {ui.modal="loot";return modalShell("本轮赃物牌", '<div class="modal-body">'+lootDetailView(game.loot)+'</div>');}
-  if (action === "heist-order") {ui.modal="heist-order";return modalShell("抢劫事件顺序", '<div class="modal-body">'+heistOrderView(game)+'</div>');}
+  if (action === "heist-event" && game.phase === "heist") {ui.heistEvent=el.dataset.event;ui.modal="heist-order";return modalShell("抢劫事件顺序", '<div class="modal-body">'+heistEventView(game,ui.heistEvent)+'</div>');}
+  if (action === "heist-order") {ui.heistEvent=null;ui.modal="heist-order";return modalShell("抢劫事件顺序", '<div class="modal-body">'+heistOrderView(game)+'</div>');}
   if (action === "victory") {ui.modal="victory";return modalShell("本局获胜者", '<div class="modal-body">'+winnerView(game)+'</div>');}
   if (action === "more") return openMore();
   if (action === "event-detail") {

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const module = await import('../public/million-dollar-tabletop/src/mobile-screen.js');
-function device({mobile=true,activation=true,failFullscreen=false,failLock=false,canLock=true}={}) {
+function device({mobile=true,portrait=true,activation=true,failFullscreen=false,failLock=false,canLock=true}={}) {
   const events={}, calls=[];
   const env={
     navigator:{userActivation:{isActive:activation}},
-    matchMedia:query=>({matches:query.includes('coarse') ? mobile : query.includes('portrait')}),
+    matchMedia:query=>({matches:query.includes('coarse') ? mobile : query.includes('portrait') && portrait}),
     document:{fullscreenElement:null,addEventListener(type,fn){events[type]=fn;},querySelector(){return null;}},
     screen:{orientation:{unlock(){calls.push('unlock');}}},
   };
@@ -24,11 +24,25 @@ test('手机开始游戏按顺序申请全屏和竖屏，重复点击不反复�
   const screen=module.createMobileScreen(env,{isActive:()=>true});
   await screen.enter();
   assert.deepEqual(calls,['fullscreen','portrait']);
+  assert.match(screen.status().notice,/建议竖屏游玩/);
   await events.click({target:{closest:()=>null}});
   await screen.enter();
   assert.deepEqual(calls,['fullscreen','portrait']);
   await screen.leave();
   assert.deepEqual(calls,['fullscreen','portrait','unlock','exit']);
+});
+test('手机横竖屏进入都建议竖屏，提示关闭后普通点击不重复显示',async()=>{
+  for(const portrait of [true,false]) {
+    const {env,events}=device({portrait,activation:false});
+    const screen=module.createMobileScreen(env,{isActive:()=>true});
+    await screen.enter();assert.match(screen.status().notice,/建议竖屏游玩/);
+    env.navigator.userActivation.isActive=true;
+    await events.click({target:{closest:()=>null}});
+    assert.equal(screen.status().locked,true);
+    screen.dismiss();
+    await events.click({target:{closest:()=>null}});
+    await screen.enter();assert.equal(screen.status().notice,'');
+  }
 });
 test('直接访问没有手势时不申请，首次游戏点击再申请；桌面保持原状',async()=>{
   assert.equal(typeof module.createMobileScreen,'function');

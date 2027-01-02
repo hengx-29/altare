@@ -33,14 +33,20 @@ function soloPage(saved = null) {
   return { context, nodes, handlers };
 }
 
-test('单机抢劫辅助与胜利弹窗自动显示且可关闭，金额不依赖图鉴',()=>{
+test('单机抢劫图标按需显示详情，终局胜利仍自动弹出，金额不依赖图鉴',()=>{
   const {context,nodes,handlers}=soloPage();
   let d=createDemo(6);
   for(let i=0;i<100 && d.game.phase!=='heist';i++)d=stepDemo(d);
   context.nextGame=d.game;
   runInNewContext('game=nextGame;render();',context);
-  assert.equal(nodes['#modal'].open,true);assert.match(nodes['#modal'].innerHTML,/抢劫开始/);
-  const click=action=>handlers.click({target:{closest:()=>({dataset:{action}})}});
+  assert.equal(nodes['#modal'].open,false);
+  assert.match(nodes['#app'].innerHTML,/class="heist-event-icons"/);
+  const click=(action,extra={})=>handlers.click({target:{closest:()=>({dataset:{action,...extra}})}});
+  click('heist-event',{event:'driver'});
+  assert.match(nodes['#modal'].innerHTML,/<h3>6. 司机</);
+  assert.match(nodes['#modal'].innerHTML,/100万/);
+  runInNewContext('render();',context);
+  assert.match(nodes['#modal'].innerHTML,/<h3>6. 司机</);
   click('close');runInNewContext('render();',context);assert.equal(nodes['#modal'].open,false);
   runInNewContext('game.phase="gameover";game.winner=0;game.players[0].money=50;render();',context);
   assert.equal(nodes['#modal'].open,true);assert.match(nodes['#modal'].innerHTML,/本局获胜者/);
@@ -101,6 +107,15 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
       assert.equal((crew.match(/class="(?:role-card |table-back|empty-card)/g)||[]).length,count===3?6:count);
       if(game.phase==='plan') assert.equal(crew.includes('assets/characters/'),false);
       assert.match(board,new RegExp('class="pot-value">'+view.cash(game.pool)+'<small>万'));
+      assert.doesNotMatch(board,/class="loot-summary"|class="spoils-info"/);
+      assert.equal((board.match(/data-action="heist-event"/g)||[]).length,game.phase==='heist'?7:0);
+      if(game.phase==='heist') {
+        assert.ok(board.indexOf('class="heist-events"')>board.indexOf('class="spoils-row"'));
+        const events=board.split('class="heist-event-icons">')[1].split('</ol>')[0];
+        let last=-1;
+        for(const event of [...data.ROLE_ORDER,'payout']) {const pos=events.indexOf('data-event="'+event+'"');assert.ok(pos>last);last=pos;}
+        assert.equal(events.replace(/<[^>]+>/g,'').trim(),'','事件行只显示图标');
+      }
     };
     assertBoard(html);
     const demoHtml = tableView(snapshot, { demo: true, playing: true, step: demo.step, narration: demo.narration, selected: [], delta: {} });

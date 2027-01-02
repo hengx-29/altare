@@ -41,9 +41,9 @@ export function createMobileScreen(env = globalThis, {isActive = () => false} = 
         await env.screen.orientation.lock('portrait');
         locked = true;
         if (!valid() || doc.fullscreenElement !== root) {unlock();await releaseFullscreen();return;}
-        show();
+        show('建议竖屏游玩。');
       } catch {
-        if (valid()) show(portrait() ? '浏览器未允许锁定竖屏，可直接竖屏游玩。' : '可将手机竖放游玩，也可随时重试全屏竖屏。');
+        if (valid()) show(portrait() ? '建议竖屏游玩。浏览器未允许锁定方向，可直接继续。' : '建议竖屏游玩，请将手机竖放；也可重试全屏竖屏。');
       }
     })().finally(() => {pending = null;});
     return pending;
@@ -52,7 +52,7 @@ export function createMobileScreen(env = globalThis, {isActive = () => false} = 
     if (entered || !mobile()) return pending || Promise.resolve();
     entered = true;attempted = false;generation++;
     if (env.navigator?.userActivation?.isActive) return request();
-    if (portrait()) show('默认竖屏游玩，点击牌桌可尝试全屏竖屏。');
+    show('建议竖屏游玩，点击牌桌可尝试全屏竖屏。');
     return Promise.resolve();
   }
   async function leave() {

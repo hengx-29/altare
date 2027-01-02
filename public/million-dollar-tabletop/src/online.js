@@ -4,7 +4,7 @@ import { ROLES, UNCERTAINTIES, ROLE_ORDER } from "./data.js";
 import { esc, cash, icon, lootDetailView } from "./ui.js";
 import { header, homeView, lobbyView, tableView, handView, demoSettings, resultTable, actionDetails, moreView, eventDetailView } from "./online-view.js";
 import { createTableAudio, installAudioControls } from "./audio.js";
-import { teachingDelay, phaseLesson, actionFeedback, turnInfo, stageNotice, heistOrderView, winnerView } from "./experience.js";
+import { teachingDelay, phaseLesson, actionFeedback, turnInfo, stageNotice, heistOrderView, heistEventView, winnerView } from "./experience.js";
 import { RELEASE } from "./release.js";
 import { createMobileScreen } from "./mobile-screen.js";
 import { roomForms } from "./online-view.js";
@@ -166,7 +166,7 @@ function render() {
     const notice = stageNotice(current.game,ui.notices);
     if (notice) openModal(notice.title,notice.body,notice.kind);
     else if (modal.open && ui.panel === "heist-order") {
-      if (current.game.phase === "heist") setModalContent("抢劫事件顺序",heistOrderView(current.game));
+      if (current.game.phase === "heist") setModalContent("抢劫事件顺序",heistEventView(current.game,ui.heistEvent));
       else closeModal();
     }
     else if (modal.open && ui.panel === "victory" && current.game.phase !== "gameover") closeModal();
@@ -651,7 +651,8 @@ document.addEventListener("click", async (e) => {
   if (action === "help") return help();
   if (action === "hand") return openHand();
   if (action === "loot" && currentTable()) return openModal("本轮赃物牌",lootDetailView(currentTable().game.loot),"loot");
-  if (action === "heist-order" && currentTable()) return openModal("抢劫事件顺序",heistOrderView(currentTable().game),"heist-order");
+  if (action === "heist-event" && currentTable()?.game.phase === "heist") {ui.heistEvent=el.dataset.event;return openModal("抢劫事件顺序",heistEventView(currentTable().game,ui.heistEvent),"heist-order");}
+  if (action === "heist-order" && currentTable()) {ui.heistEvent=null;return openModal("抢劫事件顺序",heistOrderView(currentTable().game),"heist-order");}
   if (action === "victory" && currentTable()) return openModal("本局获胜者",winnerView(currentTable().game),"victory");
   if (action === "more") {
     const current = currentTable();

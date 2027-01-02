@@ -7,6 +7,7 @@ import {
   icon,
   roleCard,
   tableSurface,
+  heistEventIcons,
   participationCards,
   emptyCard,
   tableLayout,
@@ -107,7 +108,7 @@ function renderBoard(s, delta, feedback) {
         { length: s.players.length * s.slotsPerPlayer },
         emptyCard,
       ).join("");
-  return tableSurface({seats, cards, loot:s.loot, pool:s.pool, round:s.round, practice:s.deckType === "verified-practice",
+  return tableSurface({seats, cards, loot:s.loot, pool:s.pool, round:s.round, practice:s.deckType === "verified-practice", events:heistEventIcons(s),
     note:s.phase === "plan" ? "派遣身份保密，只有你能看自己的牌" : s.phase === "heist" ? `轮到${ROLES[ROLE_ORDER[s.heistStep]].name} · 现在必须说实话` : "牌面匿名展示，不公开是谁派遣"});
 }
 export function resultTable(s) {
