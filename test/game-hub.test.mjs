@@ -12,6 +12,9 @@ test('两个首页保持一致且移除游戏标签、背景与介绍区',async(
   assert.doesNotMatch(page,/id="(?:all-games|backdrop|feature|game-kind|game-title|description)"/);
   assert.match(page,/id="library"/);assert.match(page,/id="launch"/);
   assert.match(page,/<body class="library">/);assert.match(page,/id="library"[^>]*aria-pressed="true"/);
+  assert.ok(!page.includes('motion-toggle'));
+  assert.doesNotMatch(page,/class="avatar"/);
+  assert.match(page,/id="search-toggle"/);assert.ok(page.includes('href="/admin"'));assert.match(page,/id="clock"/);
   assert.match(page,/aria-label="hengx 游戏大厅"/);assert.match(page,/class="wordmark"/);
   assert.doesNotMatch(page,/Altare/);
   const wordmark=page.match(/<svg class="wordmark"[\s\S]*?<\/svg>/)[0];
@@ -75,7 +78,22 @@ test('独立静态服务的大厅资源和游戏目录可用，游戏独立启�
   assert.equal((await fetch(base+reserved.href+'%2eenv')).status,403);
   const uploaded=games.games.find(g=>g.name==='同名上传游戏');assert.equal(uploaded.href,'/upload/');
   assert.equal(await(await fetch(base+uploaded.href)).text(),'<title>同名上传游戏</title>');
-  for(const path of ['/_altare/app.js','/_altare/styles.css','/_altare/catalog.js','/_altare/covers/generic.svg'])assert.equal((await fetch(base+path)).status,200,path);
+  for(const path of ['/_altare/app.js','/_altare/earth.js','/_altare/earth-controls.js','/_altare/styles.css','/_altare/catalog.js','/_altare/covers/generic.svg'])assert.equal((await fetch(base+path)).status,200,path);
+  for(const [path,type,signature] of [['earth-blue-marble.jpg','image/jpeg',[255,216,255]],['earth-clouds.png','image/png',[137,80,78,71]],['earth-nightlights.png','image/png',[137,80,78,71]]]){
+    const asset=await fetch(base+'/_altare/'+path);assert.equal(asset.status,200,path);
+    assert.equal(asset.headers.get('content-type'),type);
+    const bytes=Buffer.from(await asset.arrayBuffer());assert.deepEqual([...bytes.subarray(0,signature.length)],signature);
+    const head=await fetch(base+'/_altare/'+path,{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
+    assert.equal(Number(head.headers.get('content-length')),bytes.length);
+  }
+  const earth=await fetch(base+'/_altare/earth.svg');assert.equal(earth.status,200);
+  assert.match(earth.headers.get('content-type'),/^image\/svg\+xml/);
+  const artwork=await earth.text();assert.match(artwork,/<svg[^>]*viewBox="0 0 1000 1000"/);
+  assert.doesNotMatch(artwork,/<script|<foreignObject|(?:href|url)\s*[=(]\s*["']?(?:https?:|\/\/)/i);
+  const earthHead=await fetch(base+'/_altare/earth.svg',{method:'HEAD'});
+  assert.equal(earthHead.status,200);assert.equal(await earthHead.text(),'');
+  assert.equal(Number(earthHead.headers.get('content-length')),Buffer.byteLength(artwork));
+  assert.equal((await fetch(base+'/_altare/earth.svg',{method:'POST'})).status,405);
   assert.equal((await fetch(base+'/_altare/games.json',{method:'POST'})).status,405);
   assert.equal((await fetch(base+'/_altare/http.mjs')).status,404);
   assert.equal(await(await fetch(base+'/demo/')).text(),'<title>示例游戏</title>');

@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { publicGames, staticGames } from '../lib/game-catalog.mjs';
 
-const files=new Map([['/','index.html'],['/index.html','index.html'],['/_altare/app.js','app.js'],['/_altare/catalog.js','catalog.js'],['/_altare/styles.css','styles.css'],
+const files=new Map([['/','index.html'],['/index.html','index.html'],['/_altare/app.js','app.js'],['/_altare/catalog.js','catalog.js'],['/_altare/earth.js','earth.js'],['/_altare/styles.css','styles.css'],['/_altare/earth.svg','earth.svg'],['/_altare/earth-blue-marble.jpg','earth-blue-marble.jpg'],['/_altare/earth-clouds.png','earth-clouds.png'],
   ...['generic','sonic','raven','cats','tabletop'].map(name=>['/_altare/covers/'+name+'.svg','covers/'+name+'.svg'])]);
-const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',png:'image/png'};
+files.set('/_altare/earth-controls.js','earth-controls.js');
+files.set('/_altare/earth-nightlights.png','earth-nightlights.png');
 function send(req,res,status,body,type='text/plain',cache='no-cache') {
   const bytes=Buffer.from(body);
-  res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Content-Length':bytes.length,'Cache-Control':cache});
+  res.writeHead(status,{'Content-Type':type+(type.startsWith('image/')?'':'; charset=utf-8'),'Content-Length':bytes.length,'Cache-Control':cache});
   res.end(req.method==='HEAD' ? undefined : bytes);
 }
 export async function serveHub(req,res,url,{rootDir,manager,includeHome=true}) {
