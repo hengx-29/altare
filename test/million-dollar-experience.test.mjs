@@ -16,7 +16,7 @@ import { createMobileScreen } from '../public/million-dollar-tabletop/src/mobile
 import { catalogView, cardDetail } from '../public/million-dollar-tabletop/src/card-catalog.js';
 
 const soloScript = (await readFile(new URL('../public/million-dollar-tabletop/src/app.js', import.meta.url), 'utf8')).replace(/import\s+[\s\S]*?from\s+"[^"]+";/g, '');
-function soloPage() {
+function soloPage(saved = null) {
   const handlers = {};
   const nodes = Object.fromEntries(['#app','#modal','#handoff','#toast'].map(id => [id, {
     innerHTML: '', open: false, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} },
@@ -24,7 +24,7 @@ function soloPage() {
   }]));
   const context = { ...engine, ...data, ...ai, ...view, ...experience, catalogView, cardDetail, createMobileScreen, playerView, RELEASE, structuredClone, console,
     FormData: class { constructor(form) {this.values=form.values;} get(name){return this.values[name];} },
-    localStorage: { getItem() { return null; }, setItem() {} },
+    localStorage: { getItem() { return saved; }, setItem() {} },
     document: { querySelector: id => nodes[id], querySelectorAll: () => [], addEventListener(type,handler) {handlers[type]=handler;} },
     window: { addEventListener() {} }, location: {assign(href){this.href=href;}}, setTimeout() {}, clearTimeout() {},
     createTableAudio: () => ({ transition() {}, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
@@ -32,6 +32,31 @@ function soloPage() {
   runInNewContext(soloScript, context);
   return { context, nodes, handlers };
 }
+
+test('单机抢劫辅助与胜利弹窗自动显示且可关闭，金额不依赖图鉴',()=>{
+  const {context,nodes,handlers}=soloPage();
+  let d=createDemo(6);
+  for(let i=0;i<100 && d.game.phase!=='heist';i++)d=stepDemo(d);
+  context.nextGame=d.game;
+  runInNewContext('game=nextGame;render();',context);
+  assert.equal(nodes['#modal'].open,true);assert.match(nodes['#modal'].innerHTML,/抢劫开始/);
+  const click=action=>handlers.click({target:{closest:()=>({dataset:{action}})}});
+  click('close');runInNewContext('render();',context);assert.equal(nodes['#modal'].open,false);
+  runInNewContext('game.phase="gameover";game.winner=0;game.players[0].money=50;render();',context);
+  assert.equal(nodes['#modal'].open,true);assert.match(nodes['#modal'].innerHTML,/本局获胜者/);
+  assert.match(nodes['#modal'].innerHTML,/5,000/);
+  click('close');runInNewContext('render();',context);assert.equal(nodes['#modal'].open,false);
+  click('victory');assert.match(nodes['#modal'].innerHTML,/本局获胜者/);
+  click('close');click('loot');assert.match(nodes['#modal'].innerHTML,/基础赃款/);
+});
+
+test('恢复旧存档的并列最低裁定时自动选择座位中第一位',()=>{
+  const game=engine.createGame({names:['甲','乙','丙'],leader:2});
+  game.phase='summary';game.ruling={kind:'leader-tie',choices:[0,1,2]};game.players.forEach(p=>{p.money=10;});
+  const {context}=soloPage(JSON.stringify({game,config:{mode:'solo',human:0,tutorial:false}}));
+  assert.equal(runInNewContext('game.ruling',context),null);
+  assert.equal(runInNewContext('game.nextLeader',context),0);
+});
 
 test('单机标题栏有联机，更多中的所有卡片可切换分类并查看详情',()=>{
   const {nodes,handlers}=soloPage();

@@ -18,17 +18,17 @@ function device({mobile=true,activation=true,failFullscreen=false,failLock=false
 }
 
 // 抓住未等待用户手势、失败阻塞、重复申请及离开后异步锁屏等破坏。
-test('手机开始游戏按顺序申请全屏和横屏，重复点击不反复申请',async()=>{
+test('手机开始游戏按顺序申请全屏和竖屏，重复点击不反复申请',async()=>{
   assert.equal(typeof module.createMobileScreen,'function');
   const {env,calls,events}=device();
   const screen=module.createMobileScreen(env,{isActive:()=>true});
   await screen.enter();
-  assert.deepEqual(calls,['fullscreen','landscape']);
+  assert.deepEqual(calls,['fullscreen','portrait']);
   await events.click({target:{closest:()=>null}});
   await screen.enter();
-  assert.deepEqual(calls,['fullscreen','landscape']);
+  assert.deepEqual(calls,['fullscreen','portrait']);
   await screen.leave();
-  assert.deepEqual(calls,['fullscreen','landscape','unlock','exit']);
+  assert.deepEqual(calls,['fullscreen','portrait','unlock','exit']);
 });
 test('直接访问没有手势时不申请，首次游戏点击再申请；桌面保持原状',async()=>{
   assert.equal(typeof module.createMobileScreen,'function');
@@ -37,7 +37,7 @@ test('直接访问没有手势时不申请，首次游戏点击再申请；桌�
   await screen.enter();assert.deepEqual(calls,[]);
   env.navigator.userActivation.isActive=true;
   await events.click({target:{closest:()=>null}});
-  assert.deepEqual(calls,['fullscreen','landscape']);
+  assert.deepEqual(calls,['fullscreen','portrait']);
   const desktop=device({mobile:false});
   desktop.env.navigator.maxTouchPoints=10; // 触屏笔记本的主输入仍为鼠标。
   await module.createMobileScreen(desktop.env,{isActive:()=>true}).enter();
@@ -49,7 +49,7 @@ test('全屏被拒绝或方向锁不支持时可继续，可关闭提示与重�
     const {env,calls}=device(options);
     const screen=module.createMobileScreen(env,{isActive:()=>true});
     await assert.doesNotReject(()=>screen.enter());
-    assert.match(screen.status().notice,/横屏/);
+    assert.match(screen.status().notice,/竖屏/);
     screen.dismiss();assert.equal(screen.status().notice,'');
     await assert.doesNotReject(()=>screen.request());
     assert.ok(calls.includes('fullscreen'));
@@ -71,9 +71,9 @@ test('用户手动退出全屏后不抢占，离开再进入允许重新申请',
   const screen=module.createMobileScreen(env,{isActive:()=>true});
   await screen.enter();env.document.fullscreenElement=null;events.fullscreenchange();
   await events.click({target:{closest:()=>null}});
-  assert.deepEqual(calls,['fullscreen','landscape','unlock']);
+  assert.deepEqual(calls,['fullscreen','portrait','unlock']);
   await screen.leave();await screen.enter();
-  assert.deepEqual(calls.slice(-2),['fullscreen','landscape']);
+  assert.deepEqual(calls.slice(-2),['fullscreen','portrait']);
 });
 test('用户在方向申请尚未完成时退出全屏，完成后解除方向锁',async()=>{
   assert.equal(typeof module.createMobileScreen,'function');

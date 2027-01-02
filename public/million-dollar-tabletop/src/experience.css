@@ -836,3 +836,57 @@
   .heist-meta { margin-top: 13px; }
   .modal-body .room-forms { grid-template-columns: 1fr 1fr; }
 }
+
+/* 赃物牌常驻可读，点击打开当前牌的实际金额与奖励。 */
+.table-layout .arranged-table .table-deck { width: 116px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.table-layout .arranged-table .table-deck:focus-visible { outline: 2px solid var(--gold); outline-offset: 5px; }
+.table-layout .arranged-table .table-deck .loot-number { font-size: 25px; }
+.table-layout .arranged-table .table-deck .loot-number small { font-size: 8px; }
+.table-layout .arranged-table .table-deck .loot-name { font-size: 13px; bottom: 17px; }
+.table-layout .arranged-table .table-deck .loot-bonuses span { width: 18px; }
+.table-layout .arranged-table .table-deck .loot-bonuses em { font-size: 9px; }
+.table-layout .arranged-table .table-deck .loot-bonuses b { font-size: 8px; }
+.table-layout .arranged-table .table-deck .loot-bonuses svg { width: 16px; height: 16px; }
+.table-layout .arranged-table .deck-caption { white-space: normal; line-height: 1.5; font-size: 10px; }
+.spoils-info { display: grid; gap: 15px; min-width: 0; }
+.loot-summary { display: grid; gap: 5px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.loot-summary b { font-size: 16px; color: var(--cream); font-weight: 500; }
+.loot-detail-view { display: grid; grid-template-columns: minmax(0,220px) minmax(0,1fr); gap: 24px; align-items: center; }
+.loot-detail-art .loot-card { width: 100%; height: auto; aspect-ratio: 100 / 142; transform: none; }
+.loot-detail-art .loot-number { font-size: 40px; }
+.loot-detail-art .loot-name { font-size: 21px; bottom: 26px; }
+.loot-detail-art .loot-bonuses span { width: 30px; }
+.loot-detail-art .loot-bonuses em { font-size: 15px; }
+.loot-detail-art .loot-bonuses b { font-size: 12px; }
+.loot-detail-view h3 { font-size: 23px; color: var(--gold); }
+.loot-detail-view :is(p,li) { font-size: 14px; line-height: 1.9; }
+.heist-guide > p { line-height: 1.7; color: var(--muted); font-size: 13px; }
+.heist-order { list-style: none; display: grid; gap: 9px; padding: 0; margin: 17px 0; }
+.heist-order li { display: flex; align-items: flex-start; gap: 12px; padding: 11px 13px; border: 1px solid #c9b77735; border-radius: 9px; background: #132b21; }
+.heist-order li.current { border-color: var(--gold); background: #c9b77712; }
+.heist-order li.inactive { opacity: .5; }
+.order-number { flex: 0 0 26px; height: 26px; border: 1px solid #d7bc8280; border-radius: 50%; display: grid; place-items: center; color: var(--gold); }
+.heist-order h3 { font-size: 14px; margin: 0 0 4px; color: var(--gold); }
+.heist-order p { font-size: 12px; line-height: 1.7; margin: 0; }
+.victory-panel { text-align: center; color: var(--gold); }
+.victory-panel > svg { margin: 5px auto; }
+.victory-panel h3 { font: 400 32px var(--serif); margin: 12px 0; overflow-wrap: anywhere; }
+.victory-panel > strong { display: block; font: 400 38px var(--serif); }
+.victory-panel > strong small { font: 12px Arial,sans-serif; margin-left: 7px; }
+.victory-panel p { font-size: 13px; line-height: 1.7; color: var(--muted); }
+.victory-ranking { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 6px; }
+.victory-ranking li { display: flex; justify-content: space-between; gap: 15px; padding: 9px 12px; color: var(--muted); border-bottom: 1px solid #c9b77725; }
+.victory-ranking .winner { color: var(--gold); background: #c9b77715; border-radius: 7px; }
+@media (pointer: coarse), (max-width: 800px), (max-width: 1000px) and (max-height: 600px) {
+  .table-layout .arranged-table .table-deck { width: 100px; }
+  .table-layout .arranged-table .table-deck .loot-number { font-size: 22px; }
+  .table-layout .arranged-table .table-deck .loot-name { font-size: 11px; }
+  .table-layout .arranged-table .table-deck .loot-bonuses span { width: 16px; }
+  .table-layout .arranged-table .table-deck .loot-bonuses em { font-size: 8px; }
+  .table-layout .arranged-table .table-cash { flex-direction: column; gap: 4px; }
+  .spoils-info { gap: 10px; }
+  .loot-summary { font-size: 11px; gap: 3px; }
+  .loot-summary b { font-size: 14px; }
+  .loot-detail-view { grid-template-columns: minmax(0,1fr); gap: 15px; }
+  .loot-detail-art { width: min(210px,70vw); justify-self: center; }
+}

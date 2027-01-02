@@ -19,7 +19,7 @@ export function tableSurface({seats, cards, loot, pool, round, practice = false,
     const items = seats.filter(s => (s.y < 50) === upper).sort((a,b) => a.x - b.x);
     return `<div class="table-seats ${upper ? "upper-seats" : "lower-seats"}" style="--seat-count:${items.length}" aria-label="${upper ? "上方" : "下方"}玩家">${items.map(s => s.html).join("")}</div>`;
   };
-  return `<div class="felt-table arranged-table ${seats.length >= 7 ? "dense" : ""}">${row(true)}<div class="heist-center"><section class="dispatch-zone" aria-label="抢劫人员"><h2 class="zone-caption">抢劫人员</h2><div class="dispatch-row ${dealing ? "dealing" : ""}">${cards}</div><div class="zone-note">${esc(note)}</div>${callout}${ribbon}</section><section class="spoils-zone" aria-label="赃款与行动目标"><h2 class="zone-caption">赃款</h2><div class="spoils-row"><div class="table-deck">${lootCard(loot)}<div class="deck-caption">${practice ? "教学赃物牌" : "行动目标"} ${round} / 5</div></div><div class="table-cash">${cashStack()}<div class="pot-total"><div class="pot-label">公共现金池</div><div class="pot-value">${cash(pool)}<small>万</small></div></div></div></div></section></div>${row(false)}</div>`;
+  return `<div class="felt-table arranged-table ${seats.length >= 7 ? "dense" : ""}">${row(true)}<div class="heist-center"><section class="dispatch-zone" aria-label="抢劫人员"><h2 class="zone-caption">抢劫人员</h2><div class="dispatch-row ${dealing ? "dealing" : ""}">${cards}</div><div class="zone-note">${esc(note)}</div>${callout}${ribbon}</section><section class="spoils-zone" aria-label="赃款与行动目标"><h2 class="zone-caption">赃款</h2><div class="spoils-row"><button type="button" class="table-deck" data-action="loot" data-do="loot" aria-label="查看本轮赃物牌详情">${lootCard(loot)}<div class="deck-caption">${practice ? "教学赃物牌" : "行动目标"} ${round} / 5 · 点击放大</div></button><div class="spoils-info"><div class="loot-summary"><b>${esc(loot.name)}</b><span>基础赃款 ${cash(loot.amount)}万</span>${Object.entries(loot.bonuses || {}).map(([r,n]) => `<span>${ROLES[r].name}幸存 +${cash(n)}万</span>`).join("")}</div><div class="table-cash">${cashStack()}<div class="pot-total"><div class="pot-label">公共现金池</div><div class="pot-value">${cash(pool)}<small>万</small></div></div></div></div></div></section></div>${row(false)}</div>`;
 }
 const paths = {
   cash: "M2 6h20v12H2zM8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0M5 9v6m14-6v6",
@@ -91,4 +91,8 @@ export function participationCards(players) {
 }
 export function emptyCard() {
   return '<div class="empty-card"><span>?</span></div>';
+}
+
+export function lootDetailView(loot) {
+  return `<article class="loot-detail-view"><div class="loot-detail-art">${lootCard(loot)}</div><div><h3>${esc(loot.name)}</h3><p>基础赃款 <b>${cash(loot.amount)}万美金</b></p><ul>${Object.entries(loot.bonuses || {}).map(([r,n]) => `<li>${ROLES[r].name}幸存：追加<b>${cash(n)}万</b>至公共池</li>`).join("") || "<li>无角色额外奖励</li>"}</ul><p>奖励先加入公共池，再由所有幸存角色平分。</p><p class="catalog-note">${esc(loot.source || provenanceLabel(loot.status || (loot.verified ? "confirmed" : null)))}</p></div></article>`;
 }

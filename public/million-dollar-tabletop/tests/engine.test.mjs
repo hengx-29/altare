@@ -211,17 +211,27 @@ test("无明确规则的个人余额不足先暂停，不自动负债或补款",
   assert.equal(s.tokens.length, 0);
 });
 
-test("最低资产并列时等待主持选择首领，不擅自套用终局平手规则", () => {
+test("最低资产并列时按座位顺序选择第一位，直接交接首领", () => {
   let s = resolveAll(raid(planned(["thief", "brute", "driver", "driver"])));
-  s.players.forEach((p) => {
-    p.money = 10;
-  });
+  s.players.forEach((p) => { p.money = 10; });
   s.pool = 0;
   s.loot.bonuses = {};
   s = play(s, "SETTLE");
-  assert.equal(s.ruling.kind, "leader-tie");
-  s = play(s, "RULE", { choice: 2, note: "本桌一致指定" });
-  assert.equal(s.nextLeader, 2);
+  assert.equal(s.ruling, null);
+  assert.equal(s.nextLeader, 0);
+  s = play(s, "NEXT");
+  assert.equal(s.leader, 0);
+});
+
+test("最低资产并列不包含首位时选择首个并列者，不按当前首领顺时针选", () => {
+  let s = resolveAll(raid(planned(["thief", "brute", "driver", "driver"])));
+  s.leader = 3;
+  s.players.forEach((p,i) => { p.money = i === 0 ? 11 : 10; });
+  s.pool = 0;
+  s.loot.bonuses = {};
+  s = play(s, "SETTLE");
+  assert.equal(s.ruling, null);
+  assert.equal(s.nextLeader, 1);
 });
 
 test("五轮结束最高资产相同，按当前首领顺时针最近者胜", () => {

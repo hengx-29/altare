@@ -1,10 +1,10 @@
 import { createDemo, stepDemo, DEMO_CONVENTIONS } from "./demo.js";
 import { playerView } from "./player-view.js";
 import { ROLES, UNCERTAINTIES, ROLE_ORDER } from "./data.js";
-import { esc, cash, icon } from "./ui.js";
+import { esc, cash, icon, lootDetailView } from "./ui.js";
 import { header, homeView, lobbyView, tableView, handView, demoSettings, resultTable, actionDetails, moreView, eventDetailView } from "./online-view.js";
 import { createTableAudio, installAudioControls } from "./audio.js";
-import { teachingDelay, phaseLesson, actionFeedback, turnInfo } from "./experience.js";
+import { teachingDelay, phaseLesson, actionFeedback, turnInfo, stageNotice, heistOrderView, winnerView } from "./experience.js";
 import { RELEASE } from "./release.js";
 import { createMobileScreen } from "./mobile-screen.js";
 import { roomForms } from "./online-view.js";
@@ -46,6 +46,7 @@ const ui = {
   lesson: "",
   seenPhases: new Set(),
   feedback: null,
+  notices: new Set(),
 };
 const mobileScreen = createMobileScreen(globalThis, {isActive: () => mode === "demo" || mode === "room"});
 function toast(text) {
@@ -92,6 +93,7 @@ function receive(next, { silent = false } = {}) {
     ui.selected = [];
   if (silent) sound.cancel();
   else void sound.transition(snapshot, next);
+  if (!snapshot?.game || snapshot.code !== next.code || !next.game || next.game.round < snapshot.game.round || (snapshot.game.phase === "gameover" && next.game.phase === "plan")) ui.notices.clear();
   snapshot = next;
   ui.error = null;
   render();
@@ -159,6 +161,17 @@ function render() {
       if (focusedRole) modal.querySelector?.(`[data-role="${focusedRole}"]`)?.focus();
     }
   }
+  const current = currentTable();
+  if (current) {
+    const notice = stageNotice(current.game,ui.notices);
+    if (notice) openModal(notice.title,notice.body,notice.kind);
+    else if (modal.open && ui.panel === "heist-order") {
+      if (current.game.phase === "heist") setModalContent("抢劫事件顺序",heistOrderView(current.game));
+      else closeModal();
+    }
+    else if (modal.open && ui.panel === "victory" && current.game.phase !== "gameover") closeModal();
+    else if (modal.open && ui.panel === "loot") setModalContent("本轮赃物牌",lootDetailView(current.game.loot));
+  } else if (modal.open && ["heist-order","victory","loot"].includes(ui.panel)) closeModal();
 }
 function stopDemo() {
   ui.resumeAfterPanel = false;
@@ -216,6 +229,7 @@ function startDemo(count) {
   stopDemo();
   disconnect();
   mode = "demo";
+  ui.notices.clear();
   demo = createDemo(n);
   ui.perspective = Math.min(4, n - 1);
   ui.playing = true;
@@ -473,7 +487,7 @@ modal.addEventListener("cancel", event => {
 function help() {
   openModal(
     "玩法、练习边界与连接",
-    `<p>依据<a href="https://www.bilibili.com/video/BV1Uwxk6wE8u/" target="_blank" rel="noopener noreferrer">指定B站教学视频</a>与当前版本规则引擎实现。3–9人，1000万开局，任意时候5000万即胜，最多五轮比较资产。</p><h3>一轮怎么走</h3><p>谋划：每角色200万保证金，匿名洗牌留一暗牌。谈判：顺时针宣称，可以说谎、当场给钱、协商退出。首领发起投票，至少半数同意就开抢。抢劫：按下面顺序如实亮牌，同角色全部淘汰。分赃：奖励先入中央，再按角色向上凑整分配。</p>${ROLE_ORDER.map((r) => `<div class="rules-row"><b style="color:${ROLES[r].color}">${ROLES[r].symbol} ${ROLES[r].name}</b><p>${ROLES[r].description}</p></div>`).join("")}<h3>朋友怎么连</h3><p>所有玩家打开同一个游戏网址，用名字和房间码入座。线上游玩不要求同一Wi-Fi。本机跨设备游玩时，请使用朋友可以访问的局域网地址；127.0.0.1只指向各自设备，不能用于邀请朋友。</p><p>刷新会自动用当前标签页的凭据恢复座位。请保持原标签页，不要清除会话存储。服务器重启会清空在线房间，需重新建房。开局后掉线保留座位并暂停全桌，不减少人数或擅自接管。</p><h3>练习牌库与待确认规则</h3>${UNCERTAINTIES.map((x) => `<div class="pending-item"><h3>${x.title}</h3><p>${x.detail}</p></div>`).join("")}<h3>自动演示的处理约定</h3><div class="notice">${DEMO_CONVENTIONS}</div><p>自动演示使用确定性脚本，展示玩法与交互；没有把脚本描述为真人策略。联机的房间状态只在服务器内存中维护。</p>`,
+    `<p>依据<a href="https://www.bilibili.com/video/BV1Uwxk6wE8u/" target="_blank" rel="noopener noreferrer">指定B站教学视频</a>与当前版本规则引擎实现。3–9人，1000万开局，任意时候5000万即胜，最多五轮比较资产。</p><h3>一轮怎么走</h3><p>谋划：每角色200万保证金，匿名洗牌留一暗牌。谈判：顺时针宣称，可以说谎、当场给钱、协商退出。首领发起投票，至少半数同意就开抢。抢劫：按下面顺序如实亮牌，同角色全部淘汰。分赃：奖励先入中央，再按角色向上凑整分配。</p><p>本桌补充规则：最低资产并列时，按原始座位顺序取第一位担任下一轮首领。</p>${ROLE_ORDER.map((r) => `<div class="rules-row"><b style="color:${ROLES[r].color}">${ROLES[r].symbol} ${ROLES[r].name}</b><p>${ROLES[r].description}</p></div>`).join("")}<h3>朋友怎么连</h3><p>所有玩家打开同一个游戏网址，用名字和房间码入座。线上游玩不要求同一Wi-Fi。本机跨设备游玩时，请使用朋友可以访问的局域网地址；127.0.0.1只指向各自设备，不能用于邀请朋友。</p><p>刷新会自动用当前标签页的凭据恢复座位。请保持原标签页，不要清除会话存储。服务器重启会清空在线房间，需重新建房。开局后掉线保留座位并暂停全桌，不减少人数或擅自接管。</p><h3>练习牌库与待确认规则</h3>${UNCERTAINTIES.map((x) => `<div class="pending-item"><h3>${x.title}</h3><p>${x.detail}</p></div>`).join("")}<h3>自动演示的处理约定</h3><div class="notice">${DEMO_CONVENTIONS}</div><p>自动演示使用确定性脚本，展示玩法与交互；没有把脚本描述为真人策略。联机的房间状态只在服务器内存中维护。</p>`,
   );
 }
 function inviteURLs() {
@@ -636,6 +650,9 @@ document.addEventListener("click", async (e) => {
   }
   if (action === "help") return help();
   if (action === "hand") return openHand();
+  if (action === "loot" && currentTable()) return openModal("本轮赃物牌",lootDetailView(currentTable().game.loot),"loot");
+  if (action === "heist-order" && currentTable()) return openModal("抢劫事件顺序",heistOrderView(currentTable().game),"heist-order");
+  if (action === "victory" && currentTable()) return openModal("本局获胜者",winnerView(currentTable().game),"victory");
   if (action === "more") {
     const current = currentTable();
     openModal(current ? "更多功能" : "设置",moreView(current,{...ui,demo:mode === "demo",home:!current}));

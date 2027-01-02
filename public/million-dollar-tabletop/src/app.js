@@ -1,7 +1,7 @@
 import { RELEASE } from "./release.js";
 import { catalogView, cardDetail } from "./card-catalog.js";
 import { createMobileScreen } from "./mobile-screen.js";
-import { actionOwners, turnInfo, roundRecap, actionFeedback, phaseLesson, PHASE_NAMES } from "./experience.js";
+import { actionOwners, turnInfo, roundRecap, actionFeedback, phaseLesson, PHASE_NAMES, stageNotice, heistOrderView, winnerView } from "./experience.js";
 import { playerView } from "./player-view.js";
 import {
   createGame,
@@ -31,6 +31,7 @@ import {
   icon,
   roleCard,
   tableSurface,
+  lootDetailView,
   participationCards,
   emptyCard,
   tableLayout,
@@ -58,6 +59,7 @@ const ui = {
   deltas: {},
   pendingDeck: null,
   feedback: null,
+  notices: new Set(),
 };
 let recovered = false;
 const mobileScreen = createMobileScreen(globalThis, {isActive: () => true});
@@ -102,6 +104,12 @@ function validSave(raw) {
   )
     throw new Error("存档数据不完整");
   validateDeck(s.deck);
+  // 恢复旧存档中尚在等待的首领并列裁定，应用本桌已确定的新规则。
+  if (s.ruling?.kind === "leader-tie") {
+    const minimum = Math.min(...s.players.map(p => p.money));
+    s.nextLeader = s.players.find(p => p.money === minimum).id;
+    s.ruling = null;
+  }
   if (
     s.tokens.some((t) => !ROLES[t.role] || !s.players[t.owner]) ||
     s.cardOrder.some((id) => !s.tokens.some((t) => t.id === id))
@@ -529,7 +537,7 @@ function renderActions() {
     const recap = roundRecap(game,id);
     title = game.phase === "gameover" ? `${esc(game.players[game.winner].name)}获胜` : "这票，分好了";
     body = `<div class="compact-stats"><span>本轮变化<b>${recap.delta}</b></span><span>当前资产<b>${recap.assets}</b></span></div><p>${game.phase === "gameover" ? "完整排名与记录从“更多”查看" : `下一轮首领：${esc(recap.leader)}`}</p>`;
-    controls = game.phase === "gameover" ? button("new","再开一桌") : button("next",game.round === 5 ? "揭晓最终赢家" : "开始下一轮");
+    controls = game.phase === "gameover" ? button("victory","查看获胜者",true,"secondary-btn")+button("new","再开一桌") : button("next",game.round === 5 ? "揭晓最终赢家" : "开始下一轮");
   }
   const recap = ["summary","gameover"].includes(game.phase) ? roundRecap(game,id) : null;
   const message = game.ruling?.message || (recap ? `本轮变化 ${recap.delta} · 当前资产 ${recap.assets}${game.phase === "gameover" ? "" : ` · 下一轮首领：${recap.leader}`}` : ui.feedback?.text || info.next);
@@ -575,8 +583,8 @@ function renderSidebar() {
 }
 function openMore() {
   ui.modal = "more";
-  const tools = [["cards","cards","所有卡片"],["standings","chart","资产明细"],["history","clock","对局记录"],["briefing","info","本轮档案"],["rules","book","规则"],["new","plus","新对局"],["release","info","版本 v"+RELEASE.version]];
-  modalShell("更多功能", `<div class="modal-body"><div class="more-tools">${tools.map(([action,glyph,label]) => `<button class="secondary-btn" data-action="${action}">${icon(glyph)}${label}</button>`).join("")}<button class="secondary-btn" data-audio="open">${icon("sound")}声音设置</button><button class="secondary-btn" data-screen="retry">${icon("expand")}全屏横屏</button><a class="secondary-btn" href="./play.html">${icon("home")}联机大厅</a><a class="secondary-btn" href="./play.html?mode=demo">${icon("play")}自动演示</a></div></div>`);
+  const tools = [["heist-order","book","抢劫事件顺序"],["cards","cards","所有卡片"],["standings","chart","资产明细"],["history","clock","对局记录"],["briefing","info","本轮档案"],["rules","book","规则"],["new","plus","新对局"],["release","info","版本 v"+RELEASE.version]];
+  modalShell("更多功能", `<div class="modal-body"><div class="more-tools">${tools.map(([action,glyph,label]) => `<button class="secondary-btn" data-action="${action}">${icon(glyph)}${label}</button>`).join("")}<button class="secondary-btn" data-audio="open">${icon("sound")}声音设置</button><button class="secondary-btn" data-screen="retry">${icon("expand")}全屏竖屏</button><a class="secondary-btn" href="./play.html">${icon("home")}联机大厅</a><a class="secondary-btn" href="./play.html?mode=demo">${icon("play")}自动演示</a></div></div>`);
 }
 function render() {
   document.body?.classList.toggle("table-active",true);
@@ -586,6 +594,16 @@ function render() {
   const head = `<header class="site-header compact-header"><a class="brand brand-link" href="./play.html"><span class="brand-name">百万美金</span></a><nav class="top-nav" aria-label="主要功能"><button class="nav-btn" data-action="multiplayer" aria-label="联机">${icon("users",16)}<span>联机</span></button><button class="nav-btn" data-action="more" aria-label="更多功能">${icon("more",16)}<span>更多</span></button></nav></header>`;
   app.innerHTML = head + tableLayout({mode:"solo",round:game.round,index:phaseIndex(),player,board:renderBoard(pub),message:panel.message,operations:panel.operations});
   ensurePrivacy();
+  const notice = stageNotice(game,ui.notices);
+  if (notice) {
+    ui.modal = notice.kind;
+    modalShell(notice.title, '<div class="modal-body">'+notice.body+'</div>');
+  } else if (modal.open && ui.modal === "heist-order") {
+    if (game.phase === "heist") modalShell("抢劫事件顺序", '<div class="modal-body">'+heistOrderView(game)+'</div>');
+    else closeModal();
+  } else if (modal.open && ui.modal === "loot") {
+    modalShell("本轮赃物牌", '<div class="modal-body">'+lootDetailView(game.loot)+'</div>');
+  }
   if (modal.open && ["hand","decision","negotiation"].includes(ui.modal)) {
     const focusedRole = document.activeElement?.dataset?.role;
     if (ui.modal === "hand") openHand();
@@ -641,7 +659,7 @@ function openRules() {
       )
       .join(
         "",
-      )}<h3>出手顺序与能力</h3>${ROLE_ORDER.map((r, i) => `<div class="rules-role">${roleCard(r, { mini: true })}<div><strong>${i + 1}. ${ROLES[r].name} <span class="rules-time" style="margin-left:6px">${ROLES[r].time}</span></strong><p>${ROLES[r].description}</p></div></div>`).join("")}<h3>收工与胜负</h3><div class="rules-row"><span class="rules-time">05:26</span>任意时候有人达到5000万立即获胜；否则首领交给钱最少的人，手牌收回，进出牌复位。</div><div class="rules-row"><span class="rules-time">05:40</span>最多5轮，资产最高者赢。终局资产平手，按当前首领起顺时针最近者胜。</div><div class="rules-row"><span class="rules-time">05:50</span>交易只需参与者同意；答应以后给的钱可以反悔。中央钱不足时，有多少拿多少。</div><div class="rules-row"><span class="rules-time">06:16</span>3人局每人两个角色，分开退出、分开分赃；司机也按幸存角色收钱。</div><div class="notice">普通局从28张参考资料＋原创补全牌库中，按人数筛选后随机抽五张。教学复现仍保留已确认牌×5。电脑决策和页面布局是数字化实现选择，原视频展示的是实体桌游教学。</div></div>`,
+      )}<h3>出手顺序与能力</h3>${ROLE_ORDER.map((r, i) => `<div class="rules-role">${roleCard(r, { mini: true })}<div><strong>${i + 1}. ${ROLES[r].name} <span class="rules-time" style="margin-left:6px">${ROLES[r].time}</span></strong><p>${ROLES[r].description}</p></div></div>`).join("")}<h3>收工与胜负</h3><div class="rules-row"><span class="rules-time">05:26</span>任意时候有人达到5000万立即获胜；否则首领交给钱最少的人，手牌收回，进出牌复位。本桌补充：最低资产并列时，按原始座位顺序取第一位。</div><div class="rules-row"><span class="rules-time">05:40</span>最多5轮，资产最高者赢。终局资产平手，按当前首领起顺时针最近者胜。</div><div class="rules-row"><span class="rules-time">05:50</span>交易只需参与者同意；答应以后给的钱可以反悔。中央钱不足时，有多少拿多少。</div><div class="rules-row"><span class="rules-time">06:16</span>3人局每人两个角色，分开退出、分开分赃；司机也按幸存角色收钱。</div><div class="notice">普通局从28张参考资料＋原创补全牌库中，按人数筛选后随机抽五张。教学复现仍保留已确认牌×5。电脑决策和页面布局是数字化实现选择，原视频展示的是实体桌游教学。</div></div>`,
     `<div class="modal-foot"><button class="secondary-btn" data-action="pending">查看待确认事项</button><button class="primary-btn" data-action="close">回到牌桌</button></div>`,
   );
 }
@@ -680,6 +698,7 @@ function replaceGame(next, nextConfig) {
   try {
     localStorage.setItem(BACKUP, JSON.stringify({ game, config }));
   } catch {}
+  ui.notices.clear();
   game = next;
   config = nextConfig;
   ui.viewer = config.mode === "hotseat" ? -1 : config.human;
@@ -829,6 +848,9 @@ document.addEventListener("click", (event) => {
     return modalShell(action === "decision" ? "当前选择" : "谈判与发言", `<div class="modal-body">${renderActionDetails()}</div>`);
   }
   if (action === "hand") return openHand();
+  if (action === "loot") {ui.modal="loot";return modalShell("本轮赃物牌", '<div class="modal-body">'+lootDetailView(game.loot)+'</div>');}
+  if (action === "heist-order") {ui.modal="heist-order";return modalShell("抢劫事件顺序", '<div class="modal-body">'+heistOrderView(game)+'</div>');}
+  if (action === "victory") {ui.modal="victory";return modalShell("本局获胜者", '<div class="modal-body">'+winnerView(game)+'</div>');}
   if (action === "more") return openMore();
   if (action === "event-detail") {
     ui.modal = "message";

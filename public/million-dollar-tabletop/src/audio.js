@@ -45,18 +45,21 @@ export function createTableAudio(env = globalThis) {
   let settings = { effects: true, voice: true, volume: .7 };
   try { const saved = JSON.parse(env.localStorage?.getItem(KEY) ?? 'null'); if (saved) settings = { ...settings, ...saved }; } catch {}
   settings = { effects: settings.effects !== false, voice: settings.voice !== false, volume: Number.isFinite(settings.volume) ? Math.max(0, Math.min(1, settings.volume)) : .7 };
-  let context, enabled = false, pending = [], speaking = false, timer, finish, waiters = [];
-  const sources = new Set(), synth = env.speechSynthesis;
-  const voice = () => { try { return synth?.getVoices().find(v => /^zh[-_](CN|Hans)/i.test(v.lang)) ?? synth?.getVoices().find(v => /^zh/i.test(v.lang)); } catch { return null; } };
+  let context, enabled = false, pending = [], speaking = false, timer, finish, waiters = [], request, generation = 0;
+  let voiceStatus = "播报员：晓晓（神经网络 · 在线），需要联网合成。";
+  const sources = new Set();
+  const voiceAvailable = () => !!(env.fetch && (env.AudioContext || env.webkitAudioContext));
+  const endpoint = () => env.location?.href ? new URL("./api/speech", env.location.href).href : "./api/speech";
+  const status = text => { voiceStatus = text; const el = env.document?.querySelector('#voice-status'); if (el) el.textContent = text; };
   const caption = text => { const el = env.document?.querySelector('#audio-caption'); if (el) el.textContent = text; };
   function settle() { if (!speaking && !pending.length) { waiters.forEach(done => done()); waiters = []; } }
   function cancel() {
+    generation++;
     pending = []; clearTimeout(timer);
+    request?.abort(); request = null;
     const done = finish; finish = null; speaking = false;
-    try { synth?.cancel(); } catch {}
-    done?.();
     for (const source of sources) { try { source.stop(); } catch {} }
-    sources.clear(); settle();
+    sources.clear(); done?.(); settle();
   }
   function effect(kind) {
     if (!context || context.state !== 'running' || !settings.effects || !settings.volume) return;
@@ -79,18 +82,43 @@ export function createTableAudio(env = globalThis) {
   function drain() {
     if (speaking || !pending.length) return settle();
     const item = pending.shift(); caption(item.text); effect(item.sound);
-    if (!enabled || !settings.voice || !settings.volume || !synth || !env.SpeechSynthesisUtterance || !voice()) return drain();
+    if (!enabled || !settings.voice || !settings.volume || !voiceAvailable() || context?.state !== 'running' || !context.decodeAudioData) return drain();
     speaking = true;
-    let completed = false;
-    const done = () => { if (completed) return; completed = true; clearTimeout(timer); speaking = false; finish = null; drain(); };
+    const ticket = generation, controller = new AbortController();
+    request = controller;
+    let completed = false, source, gain;
+    const done = () => {
+      if (completed) return;
+      completed = true; clearTimeout(timer);
+      if (request === controller) request = null;
+      if (source) { sources.delete(source); source.disconnect(); gain.disconnect(); }
+      speaking = false; finish = null; drain();
+    };
+    const failed = () => {
+      if (completed || ticket !== generation) return;
+      status("晓晓在线语音暂不可用，请稍后试听；字幕和动作音效仍可使用。");
+      caption(item.text + "（晓晓语音暂不可用）"); done();
+    };
     finish = done;
-    try {
-      const utterance = new env.SpeechSynthesisUtterance(item.text.slice(0, 220));
-      utterance.lang = 'zh-CN'; utterance.voice = voice(); utterance.volume = settings.volume; utterance.rate = 1.12;
-      utterance.onend = done; utterance.onerror = done;
-      timer = setTimeout(() => { try { synth.cancel(); } catch {} done(); }, Math.min(16000, 1600 + item.text.length * 260));
-      synth.speak(utterance);
-    } catch { done(); }
+    timer = setTimeout(() => { controller.abort(); failed(); }, 25000);
+    void (async () => {
+      try {
+        const response = await env.fetch(endpoint(), { method: "POST", mode: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.text.slice(0, 220) }), signal: controller.signal });
+        if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/mpeg")) throw Error("speech unavailable");
+        const bytes = await response.arrayBuffer();
+        if (completed || ticket !== generation) return;
+        const buffer = await context.decodeAudioData(bytes);
+        if (completed || ticket !== generation) return;
+        source = context.createBufferSource(); gain = context.createGain();
+        source.buffer = buffer; gain.gain.value = settings.volume;
+        source.connect(gain); gain.connect(context.destination);
+        sources.add(source); source.onended = done;
+        clearTimeout(timer);
+        timer = setTimeout(() => { try { source.stop(); } catch {} done(); }, Math.min(120000, buffer.duration * 1000 + 2000));
+        status("当前播报员：晓晓（神经网络 · 在线）。");
+        source.start();
+      } catch { failed(); }
+    })();
   }
   async function unlock() {
     enabled = true;
@@ -111,14 +139,14 @@ export function createTableAudio(env = globalThis) {
     settings = { ...settings, ...patch, volume: Math.max(0, Math.min(1, Number(patch.volume ?? settings.volume) || 0)) }; cancel();
     try { env.localStorage?.setItem(KEY, JSON.stringify(settings)); } catch {}
   }
-  return { unlock, play, transition, idle, cancel, configure, get settings() { return { ...settings }; }, get voiceAvailable() { return !!voice(); } };
+  return { unlock, play, transition, idle, cancel, configure, get settings() { return { ...settings }; }, get voiceAvailable() { return voiceAvailable(); }, get voiceStatus() { return voiceStatus; } };
 }
 
 export function installAudioControls(audio, openPanel, env = globalThis) {
   const doc = env.document;
   function panel() {
     const s = audio.settings;
-    openPanel('牌桌声音', '<div class="sound-settings"><p>中文播报与动作音效可分别设置，保存在此浏览器。</p><label><input type="checkbox" data-audio="effects" ' + (s.effects ? 'checked' : '') + '> 动作音效（数钞、发牌、投票等）</label><label><input type="checkbox" data-audio="voice" ' + (s.voice ? 'checked' : '') + '> 中文语音播报</label><label>音量 <input type="range" min="0" max="1" step="0.05" value="' + s.volume + '" data-audio="volume" aria-label="声音音量"></label><p>' + (audio.voiceAvailable ? '已找到中文语音，秘密底牌不会被读出。' : '暂未找到设备中文语音；字幕和音效仍可使用。可在系统中安装中文语音后重试。') + '</p><button class="secondary-btn" data-audio="test">试听数钞和中文语音</button></div>');
+    openPanel('牌桌声音', '<div class="sound-settings"><p>播报员：晓晓（神经网络）。在线语音与动作音效可分别设置，保存在此浏览器。</p><label><input type="checkbox" data-audio="effects" ' + (s.effects ? 'checked' : '') + '> 动作音效（数钞、发牌、投票等）</label><label><input type="checkbox" data-audio="voice" ' + (s.voice ? 'checked' : '') + '> 晓晓在线语音播报</label><label>音量 <input type="range" min="0" max="1" step="0.05" value="' + s.volume + '" data-audio="volume" aria-label="声音音量"></label><p id="voice-status" role="status">' + (audio.voiceAvailable ? audio.voiceStatus : '当前浏览器不支持语音播放；字幕仍可使用。') + '</p><p>需要联网，公开动作文字会发送至微软 Edge 在线语音服务；秘密底牌不会发送或读出。</p><button class="secondary-btn" data-audio="test">试听晓晓和数钞</button></div>');
   }
   doc.addEventListener('pointerdown', () => { void audio.unlock(); }, { capture: true });
   doc.addEventListener('keydown', () => { void audio.unlock(); }, { capture: true });

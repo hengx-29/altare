@@ -198,14 +198,9 @@ function finishLeader(s) {
   if (s.round >= 5 || s.phase === "gameover") return;
   const min = Math.min(...s.players.map((p) => p.money)),
     choices = s.players.filter((p) => p.money === min).map((p) => p.id);
+  s.nextLeader = choices[0];
   if (choices.length > 1)
-    s.ruling = {
-      kind: "leader-tie",
-      choices,
-      message:
-        "多人资产并列最低。视频未说明新首领的选定方式，请由本桌主持指定。",
-    };
-  else s.nextLeader = choices[0];
+    log(s, s.players[s.nextLeader].name + "按座位顺序成为并列最低资产中的第一位，接任下一轮首领。", "system");
 }
 function resolve(s, a) {
   phase(s, "heist");

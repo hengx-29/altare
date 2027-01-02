@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import os from "node:os";
 import { RoomStore, RoomError } from "./rooms.mjs";
 import { RELEASE } from "../src/release.js";
+import { createSpeechService, SPEECH_VOICE } from "./speech.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const types = {
@@ -53,6 +54,7 @@ export function createApplication({
   presenceTimeout = 10000,
   presenceInterval = 1000,
   now = Date.now,
+  speech = createSpeechService(),
 } = {}) {
   const active = new Map(),
     disconnectTimers = new Map(),
@@ -90,6 +92,18 @@ export function createApplication({
             version: RELEASE.version,
             release: RELEASE.tag,
           });
+        if (req.method === "POST" && url.pathname === "/api/speech") {
+          const data = await readJSON(req);
+          const controller = new AbortController();
+          const cancel = () => controller.abort();
+          res.once("close", cancel);
+          let audio;
+          try { audio = await speech.speak(data?.text, { signal: controller.signal }); }
+          finally { res.removeListener("close", cancel); }
+          if (res.destroyed) return;
+          res.writeHead(200, { ...headers, "Content-Type": "audio/mpeg", "Content-Length": audio.length, "X-Speech-Voice": SPEECH_VOICE });
+          return res.end(audio);
+        }
         if (req.method === "POST" && url.pathname === "/api/rooms") {
           const data = await readJSON(req);
           return json(res, 201, store.create(data.name));
@@ -238,6 +252,7 @@ export function createApplication({
     store,
     async close() {
       stopping = true;
+      speech.close();
       clearInterval(stale);
       for (const t of disconnectTimers.values()) clearTimeout(t);
       for (const res of streams) res.end();

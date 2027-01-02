@@ -149,7 +149,7 @@ export function eventDetailView(s, u) {
 export function moreView(snapshot, u) {
   const common = `${btn("cards",icon("cards")+"所有卡片",false,"secondary-btn")}<button class="secondary-btn" data-audio="open">${icon("sound")}声音设置</button>${btn("help",icon("book")+"规则与连接",false,"secondary-btn")}${btn("release",icon("info")+"版本 v"+RELEASE.version,false,"secondary-btn")}`;
   if (u.home) return `<div class="more-tools">${common}</div>`;
-  return `<div class="more-tools">${u.demo ? btn("demo-settings",icon("settings")+"演示设置",false,"secondary-btn") : btn("invite",icon("users")+"邀请朋友",false,"secondary-btn")}${btn("standings",icon("chart")+"资产明细",false,"secondary-btn")}${btn("history",icon("clock")+"对局记录",false,"secondary-btn")}${common}<button class="secondary-btn" data-screen="retry">${icon("expand")}全屏横屏</button>${btn("home",icon("home")+"返回大厅",false,"secondary-btn")}</div>`;
+  return `<div class="more-tools">${u.demo ? btn("demo-settings",icon("settings")+"演示设置",false,"secondary-btn") : btn("invite",icon("users")+"邀请朋友",false,"secondary-btn")}${btn("standings",icon("chart")+"资产明细",false,"secondary-btn")}${btn("history",icon("clock")+"对局记录",false,"secondary-btn")}${btn("heist-order",icon("book")+"抢劫事件顺序",false,"secondary-btn")}${snapshot?.game?.phase === "gameover" ? btn("victory",icon("crown")+"查看获胜者",false,"secondary-btn") : ""}${common}<button class="secondary-btn" data-screen="retry">${icon("expand")}全屏竖屏</button>${btn("home",icon("home")+"返回大厅",false,"secondary-btn")}</div>`;
 }
 function demoEvent(s, u) {
   const names = {plan:"秘密派遣",declarations:"宣称身份",negotiation:"自由谈判",vote:"全员表决",heist:"角色行动",payout:"分赃结算",summary:"本轮完成",gameover:"全局结束"};
@@ -281,7 +281,7 @@ function actionPanel(snapshot, u) {
     const recap = roundRecap(s);
     title = s.phase === "gameover" ? `${esc(s.players[s.winner].name)}获胜` : "这票，分好了";
     body = `<div class="compact-stats"><span>本轮变化<b>${recap.delta}</b></span><span>当前资产<b>${recap.assets}</b></span></div><p>${s.phase === "gameover" ? "完整排名与记录从“更多”查看" : `下一轮首领：${esc(recap.leader)}`}</p>`;
-    controls = s.phase === "gameover" ? button("rematch","返回大厅再开一局",snapshot.host === s.self) : button("next",s.round === 5 ? "揭晓最终赢家" : "开始下一轮",snapshot.host === s.self);
+    controls = s.phase === "gameover" ? button("victory","查看获胜者",true,"secondary-btn")+button("rematch","返回大厅再开一局",snapshot.host === s.self) : button("next",s.round === 5 ? "揭晓最终赢家" : "开始下一轮",snapshot.host === s.self);
   }
   return {
     message: `<section class="current-task"><h2>${title}</h2><button class="event-copy next-instruction" data-do="event-detail" aria-label="查看完整消息">${esc(snapshot.paused ? "有玩家离线，等待重连" : s.ruling?.message || (["summary","gameover"].includes(s.phase) ? recapText(s) : u.feedback?.text || info.next))}</button><div class="task-detail">${body}</div></section>`,

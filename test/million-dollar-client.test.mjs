@@ -1,3 +1,4 @@
+import { lootDetailView } from "../public/million-dollar-tabletop/src/ui.js";
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -35,7 +36,7 @@ async function page(href) {
     document: { querySelector: id => nodes[id] || null, addEventListener(type, handler) { handlers[type] = handler; } },
     window: { addEventListener() {} }, sessionStorage: { getItem() { return null; } },
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; }, clearTimeout(id) { timers.delete(id); }, esc: String, icon: () => '',
-    ...experience, roomForms, catalogView, cardDetail, moreView, eventDetailView, createMobileScreen, createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
+    ...experience, lootDetailView, roomForms, catalogView, cardDetail, moreView, eventDetailView, createMobileScreen, createDemo, stepDemo, playerView, handView, demoSettings, resultTable, actionDetails, demoDelay, RELEASE, cash: n => (n*100).toLocaleString("zh-CN"),
     header: () => '', homeView: () => '', lobbyView: () => '', tableView: () => '',
     createTableAudio: () => ({ transition(before,after) { soundEvents.push({before,after}); }, cancel() {}, play() {}, idle: async () => {} }), installAudioControls() {},
     fetch: async (input, options = {}) => {
@@ -56,6 +57,72 @@ async function page(href) {
   await new Promise(resolve => setImmediate(resolve));
   return { context, calls, nodes, soundEvents, handlers, timers, panelFeedback };
 }
+
+test('抢劫开始自动弹辅助顺序，演示暂停且关闭后继续，同轮重绘不重复弹出',async()=>{
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
+  context.startDemo(6);
+  for(let i=0;i<100 && runInNewContext('demo.game.phase',context)!=='heist';i++) context.advanceDemo();
+  assert.equal(runInNewContext('demo.game.phase',context),'heist');
+  assert.equal(nodes['#online-modal'].open,true);
+  assert.match(nodes['#online-modal'].innerHTML,/抢劫开始 · 事件顺序/);
+  const html=nodes['#online-modal'].innerHTML;
+  let last=-1;
+  for(const name of ['技术员','怪盗','暴徒','欺诈师','智囊','司机']) {const pos=html.indexOf('<h3>'+name);assert.ok(pos>last);last=pos;}
+  assert.match(html,/智囊 · 本局未启用/);
+  assert.equal(runInNewContext('ui.playing',context),false);
+  await clickAction(handlers,'close');
+  assert.equal(runInNewContext('ui.playing',context),true);
+  context.render();assert.equal(nodes['#online-modal'].open,false);
+});
+
+test('联机重复快照只弹一次抢劫提示，结束自动弹获胜者，关闭可重新查看',async()=>{
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
+  let d=createDemo(4);
+  for(let i=0;i<100 && d.game.phase!=='heist';i++)d=stepDemo(d);
+  const projected=playerView(d.game,0);
+  context.next={code:'123456',revision:1,self:0,host:0,game:projected,members:[],offers:[]};
+  runInNewContext('mode="room";receive(next);',context);
+  assert.match(nodes['#online-modal'].innerHTML,/抢劫开始/);
+  await clickAction(handlers,'close');
+  runInNewContext('receive(next);',context);
+  assert.equal(nodes['#online-modal'].open,false);
+  const won=structuredClone(projected);won.phase='gameover';won.winner=0;won.players[0].money=50;won.players[0].name='<获胜者>';
+  context.next={...context.next,revision:2,game:won};runInNewContext('receive(next);',context);
+  assert.equal(nodes['#online-modal'].open,true);
+  assert.match(nodes['#online-modal'].innerHTML,/&lt;获胜者&gt;/);
+  assert.match(nodes['#online-modal'].innerHTML,/5,000/);
+  await clickAction(handlers,'close');runInNewContext('receive(next);',context);
+  assert.equal(nodes['#online-modal'].open,false);
+  await clickAction(handlers,'victory');assert.match(nodes['#online-modal'].innerHTML,/本局获胜者/);
+  context.receive({...context.next,revision:3,game:null});
+  assert.equal(nodes['#online-modal'].open,false,'远端房主重开后关闭旧胜利弹窗');
+});
+
+test('联机投票面板打开时，抢劫快照立即切换为事件顺序',async()=>{
+  const {context,nodes}=await page('https://games.example/million-dollar-tabletop/');
+  let d=createDemo(4);
+  while(d.game.phase!=='vote') d=stepDemo(d);
+  context.next={code:'123456',revision:1,self:0,host:0,game:playerView(d.game,0),members:[],offers:[]};
+  runInNewContext('mode="room";receive(next);ui.panelKey=decisionKey(next.game);openModal("当前选择","投票","decision");',context);
+  while(d.game.phase!=='heist') d=stepDemo(d);
+  context.receive({...context.next,revision:2,game:playerView(d.game,0)});
+  assert.equal(nodes['#online-modal'].open,true);
+  assert.match(nodes['#online-modal'].innerHTML,/抢劫开始 · 事件顺序/);
+});
+
+test('赃物详情取当前牌实际金额与奖励，包含用户导入牌',async()=>{
+  const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/');
+  context.startDemo(6);
+  runInNewContext('demo.game.loot={id:"custom",name:"自订目标",amount:21,bonuses:{thief:4}};',context);
+  await clickAction(handlers,'loot');
+  assert.match(nodes['#online-modal'].innerHTML,/自订目标/);
+  assert.match(nodes['#online-modal'].innerHTML,/2,100万美金/);
+  assert.match(nodes['#online-modal'].innerHTML,/400万/);
+  runInNewContext('demo.game.loot={id:"next",name:"下一轮目标",amount:18,bonuses:{driver:3}};render();',context);
+  assert.match(nodes['#online-modal'].innerHTML,/下一轮目标/);
+  assert.match(nodes['#online-modal'].innerHTML,/1,800万美金/);
+  assert.doesNotMatch(nodes['#online-modal'].innerHTML,/自订目标/);
+});
 
 test('联机表单按需打开，邀请自动打开，图鉴分类与详情不改变对局',async()=>{
   const {context,nodes,handlers}=await page('https://games.example/million-dollar-tabletop/?panel=online&room=123456');

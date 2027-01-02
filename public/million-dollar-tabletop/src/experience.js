@@ -1,4 +1,24 @@
-import { cash } from "./ui.js";
+import { cash, esc, icon } from "./ui.js";
+import { ROLES, ROLE_ORDER } from "./data.js";
+
+export function heistOrderView(s) {
+  return `<section class="heist-guide"><p>从上到下依次行动；轮到你时必须如实亮牌，同角色一起淘汰。</p><ol class="heist-order">${ROLE_ORDER.map((role,i) => `<li class="${!s.enabledRoles.includes(role) ? "inactive" : i === s.heistStep ? "current" : ""}"><b class="order-number">${i+1}</b><div><h3>${ROLES[role].name}${!s.enabledRoles.includes(role) ? " · 本局未启用" : ""}</h3><p>${ROLES[role].description}</p></div></li>`).join("")}</ol><p class="notice">角色行动结束后：检查技术员独存 → 幸存奖励入池 → 按幸存角色分赃，每份向上凑整至100万。</p></section>`;
+}
+export function winnerView(s) {
+  const winner = s.players[s.winner];
+  if (!winner) return "";
+  const ranking = [...s.players].sort((a,b) => b.money-a.money || (a.id === s.winner ? -1 : b.id === s.winner ? 1 : a.id-b.id));
+  return `<section class="victory-panel">${icon("crown",40)}<p>本局获胜者</p><h3>${esc(winner.name)}</h3><strong>${cash(winner.money)}<small>万美金</small></strong><p>${winner.money >= 50 ? "率先达到5000万，立即获胜" : "五轮结束，按资产排名；平手按首领起顺时针判定"}</p><ol class="victory-ranking">${ranking.map((p,i) => `<li class="${p.id === s.winner ? "winner" : ""}"><span>${i+1}. ${esc(p.name)}</span><b>${cash(p.money)}万</b></li>`).join("")}</ol></section>`;
+}
+// 每轮只自动弹一次；重复快照与重绘不会再次打断玩家。
+export function stageNotice(s, seen) {
+  const kind = s.phase === "heist" ? "heist-order" : s.phase === "gameover" ? "victory" : null;
+  if (!kind) return null;
+  const key = kind + ":" + s.round;
+  if (seen.has(key)) return null;
+  seen.add(key);
+  return {kind, title:kind === "victory" ? "本局获胜者" : "抢劫开始 · 事件顺序", body:kind === "victory" ? winnerView(s) : heistOrderView(s)};
+}
 
 export const PHASE_NAMES = Object.freeze({plan:"秘密派遣",declarations:"宣称身份",negotiation:"自由谈判",vote:"全员表决",heist:"角色行动",payout:"分赃结算",summary:"本轮完成",gameover:"全局结束"});
 export function actionOwners(s) {
