@@ -5,7 +5,7 @@ export const DEMO_CONVENTIONS =
   "演示约定（不是视频已确认规则）：最低资产并列、同时达标和同类暴徒按首领起顺时针；无人幸存丢弃赃款；个人现金不足由演示储备补至所需。真人联机不自动使用这些约定。";
 export function createDemo(count = 6) {
   const names = Array.from({ length: count }, (_, i) => DEFAULT_NAMES[i]);
-  const game = createGame({ names, leader: Math.min(4, count - 1), seed: 2 });
+  const game = createGame({ names, leader: Math.min(4, count - 1), seed: 2, practice: true });
   game.log.push({
     id: game.log.length + 1,
     round: 1,

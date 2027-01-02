@@ -1,0 +1,21 @@
+.gallery-header { max-width: 1500px; margin: auto; display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 27px 32px; border-bottom: 1px solid #d5b47740; }
+.gallery-header a { color: #f5ecdd; text-decoration: none; font-size: 14px; }
+.gallery-header > span { color: #a89e86; font-size: 10px; letter-spacing: 3px; }
+.gallery-main { max-width: 1500px; margin: auto; padding: 44px 32px 80px; }
+.gallery-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-bottom: 35px; }
+.gallery-intro p { font-size: 12px; letter-spacing: 3px; color: #d5b477; }
+.gallery-intro h1 { font-size: clamp(32px,4vw,56px); line-height: 1.3; margin: 13px 0 0; letter-spacing: 2px; }
+.gallery-intro > div:last-child { display: flex; gap: 42px; }
+.gallery-intro b { display: grid; font-size: 54px; font-family: Georgia,serif; font-weight: 400; color: #d5b477; }
+.gallery-intro b span { font-size: 11px; letter-spacing: 2px; font-family: Arial,Microsoft YaHei,sans-serif; color: #b0b4a9; margin-top: 8px; }
+.card-gallery .catalog-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 20px; }
+.card-gallery .catalog-card { padding: 0 0 10px; border: 0; background: transparent; gap: 10px; }
+.card-gallery .catalog-card:hover { background: #d5b47712; }
+.card-gallery .catalog-card > :is(span,small) { padding: 0 5px; }
+.card-gallery .catalog-detail { max-width: 800px; margin: 20px auto; }
+.card-gallery .catalog-detail > .catalog-face { max-width: 400px; justify-self: center; }
+.card-gallery .catalog-detail > .note-face { max-width: 680px; }
+.card-gallery .catalog-detail > .catalog-card { padding: 10px 0; }
+@media(max-width:1100px) { .card-gallery .catalog-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 15px; } }
+@media(max-width:700px) { .gallery-header { padding: 20px; } .gallery-header > span { display: none; } .gallery-main { padding: 23px 18px 50px; } .gallery-intro { align-items: start; } .gallery-intro h1 { font-size: 30px; } .gallery-intro > div:last-child { gap: 14px; } .gallery-intro b { font-size: 34px; } .gallery-intro b span { font-size: 9px; letter-spacing: 0; } .card-gallery .catalog-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 12px; } }
+@media print { .gallery-header,.gallery-intro,.catalog-tabs,.catalog-note { display: none; } .gallery-main { padding: 0; } .catalog-card { break-inside: avoid; } .card-gallery .catalog-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }

@@ -10,7 +10,9 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "cards:build": "node scripts/build-card-assets.mjs",
+    "cards:export": "node scripts/export-card-previews.mjs"
   },
   "engines": {
     "node": ">=20"

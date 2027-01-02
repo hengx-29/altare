@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createGame,
+  createGame as createBaseGame,
   dispatch,
   rolesForCount,
   getPublicView,
@@ -9,6 +9,8 @@ import {
 } from "../src/engine.js";
 
 const names = ["小美", "老王", "大伟", "丽丽", "你", "阿杰"];
+// 本文件核对既有视频账目；新随机牌库另有独立覆盖。
+const createGame = (options={}) => createBaseGame({...options, practice:true});
 const play = (s, type, payload = {}) => dispatch(s, { type, ...payload });
 function planned(roles, opts = {}) {
   let s = createGame({
@@ -298,9 +300,9 @@ test("智囊向现金池追加赃物基础金额，而非直接给本人", () =>
   assert.equal(s.players[0].money, 8);
 });
 
-test("所有3–9人配置均可完成五轮或触发即时胜利，现金永不为负", () => {
+test("新设计牌库的3–9人配置均可完成五轮或触发即时胜利，现金永不为负", () => {
   for (let n = 3; n <= 9; n++) {
-    let s = createGame({
+    let s = createBaseGame({
       names: Array.from({ length: n }, (_, i) => `玩家${i}`),
       leader: 0,
       seed: 1,

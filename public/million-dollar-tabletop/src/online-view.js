@@ -6,8 +6,8 @@ import {
   cash,
   icon,
   roleCard,
-  lootCard,
-  cashStack,
+  tableSurface,
+  participationCards,
   emptyCard,
   tableLayout,
 } from "./ui.js";
@@ -33,7 +33,19 @@ export function roomForms() {
   return `<div class="room-forms"><form id="create-room" class="entry-form"><h2>创建房间</h2><label class="field"><span>你的名字</span><input name="name" maxlength="12" placeholder="你的名字" required autocomplete="nickname"></label><button class="primary-btn" type="submit">${icon("plus",14)} 创建</button></form><form id="join-room" class="entry-form"><h2>加入房间</h2><div class="modal-grid"><label class="field"><span>你的名字</span><input name="name" maxlength="12" required placeholder="你的名字" autocomplete="nickname"></label><label class="field"><span>房间码</span><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="六位数字" value="${esc(new URLSearchParams(globalThis.location?.search || "").get("room") || "")}"></label></div><button class="secondary-btn" type="submit">${icon("arrow",14)} 加入</button></form></div>`;
 }
 export function homeView() {
-  return `<main class="app-shell online-shell heist-home"><section class="heist-hero" aria-label="桌游简介"><img class="heist-cover" src="./assets/heist-cover.svg" alt="六位合伙人在美国银行金库前，围着绿色牌桌分配赃款"><div class="heist-copy"><span class="heist-kicker">MILLIONS OF DOLLARS</span><h1>合伙做局<br>各凭本事分赃</h1><p class="game-intro">一款适合3–9人的谈判与虚张声势桌游。秘密选角，交易、试探、投票，率先赚到5000万，或五轮后资产最多者获胜。</p><div class="heist-actions">${btn("multiplayer",icon("users",16)+" 联机开桌")}<a class="secondary-btn" href="./index.html">${icon("cards",16)}单机练习</a></div><div class="heist-meta"><span>3–9 人</span><span>谈判 · 伪装 · 分赃</span></div></div></section></main>`;
+  return `
+    <main class="app-shell online-shell heist-home">
+      <section class="heist-hero" aria-label="桌游简介">
+        <div class="heist-visual"><div class="heist-art"><img class="heist-cover" src="./assets/box-cover-source.jpg" alt="百万美金盒面中的六位漫画人物" width="800" height="800" fetchpriority="high"></div></div>
+        <div class="heist-copy">
+          <h1>合伙做局<br><em>各凭本事分赃</em></h1>
+          <p class="game-intro">秘密选角，交易、试探、投票。<br>在短暂的同盟与漂亮的谎言之间，<br>争取属于你的那一份。</p>
+          <div class="heist-actions">${btn("multiplayer", '联机开桌 <span aria-hidden="true">↗</span>')}<a class="secondary-btn" href="./index.html">单机练习 <span aria-hidden="true">›</span></a></div>
+          <div class="heist-meta"><span><b>3–9</b> 人</span><span>隐藏角色</span><span>谈判博弈</span></div>
+        </div>
+      </section>
+      <div class="heist-fine"><span>率先赚到 5000 万，或五轮后资产最多者获胜</span><span>今晚干票大的。</span></div>
+    </main>`;
 }
 export function lobbyView(s) {
   const n = s.members.length,
@@ -50,7 +62,7 @@ export function lobbyView(s) {
     },
   ).join(
     "",
-  )}</div><div class="lobby-buttons">${btn("ready", me.ready ? "取消准备" : "我已阅读练习说明，准备", false, me.ready ? "secondary-btn" : "primary-btn")}${btn("leave", "离开大厅", false, "text-btn")}</div></section><aside class="lobby-options"><div class="section-label">THIS TABLE’S RULES</div><h2>人数到位，规则就位。</h2><div class="rule-count" id="lobby-rule-config"><b>${n < 3 ? "等待至少3人" : `${n}人 · ${n === 3 ? "每人派2种角色" : "每人派1个角色"}`}</b><p>${n < 3 ? "人数够后自动确定角色配置" : n === 4 ? "怪盗 / 暴徒 / 司机" : n === 5 ? "怪盗 / 暴徒 / 欺诈师 / 司机" : n === 3 || n === 6 ? "技术员 / 怪盗 / 暴徒 / 欺诈师 / 司机" : "六种角色全部启用"}</p></div><p class="lobby-copy">每人初始1000万，每角色保证金200万。任意时刻达到5000万即胜，否则最多五轮比较资产。</p><label class="field"><span>首领 · 最近看过劫案电影的人</span><select id="start-leader" ${host ? "" : "disabled"}>${s.members.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label><div class="notice">使用视频已确认1500万牌 × 5练习牌堆。完整牌库及边界裁定仍标为待确认。准备表示接受这个练习配置。</div>${host ? btn("start-room", "全员准备，开始行动 " + icon("arrow", 14), !ready) : '<p class="form-help">等全员准备后，由房主开局。</p>'}<button class="side-button" data-do="invite">${icon("users", 14)} 查看邀请地址 / 复制房间码</button><p class="form-help">开局后固定人数和席位。断线会暂停全桌，刷新或重新连接可回到原座位。</p></aside></div></main>`;
+  )}</div><div class="lobby-buttons">${btn("ready", me.ready ? "取消准备" : "我已阅读练习说明，准备", false, me.ready ? "secondary-btn" : "primary-btn")}${btn("leave", "离开大厅", false, "text-btn")}</div></section><aside class="lobby-options"><div class="section-label">THIS TABLE’S RULES</div><h2>人数到位，规则就位。</h2><div class="rule-count" id="lobby-rule-config"><b>${n < 3 ? "等待至少3人" : `${n}人 · ${n === 3 ? "每人派2种角色" : "每人派1个角色"}`}</b><p>${n < 3 ? "人数够后自动确定角色配置" : n === 4 ? "怪盗 / 暴徒 / 司机" : n === 5 ? "怪盗 / 暴徒 / 欺诈师 / 司机" : n === 3 || n === 6 ? "技术员 / 怪盗 / 暴徒 / 欺诈师 / 司机" : "六种角色全部启用"}</p></div><p class="lobby-copy">每人初始1000万，每角色保证金200万。任意时刻达到5000万即胜，否则最多五轮比较资产。</p><label class="field"><span>首领 · 最近看过劫案电影的人</span><select id="start-leader" ${host ? "" : "disabled"}>${s.members.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label><div class="notice">使用参考资料＋原创补全牌库：28张按人数筛选，随机抽5张不同目标。原创数值可在图鉴查询；准备表示接受此牌库。未明确的边界仍由主持裁定。</div>${host ? btn("start-room", "全员准备，开始行动 " + icon("arrow", 14), !ready) : '<p class="form-help">等全员准备后，由房主开局。</p>'}<button class="side-button" data-do="invite">${icon("users", 14)} 查看邀请地址 / 复制房间码</button><p class="form-help">开局后固定人数和席位。断线会暂停全桌，刷新或重新连接可回到原座位。</p></aside></div></main>`;
 }
 function positions(n, self) {
   const top = n < 5 ? n - 1 : n === 9 ? 5 : n - 3,
@@ -69,8 +81,7 @@ function positions(n, self) {
   );
 }
 function renderBoard(s, delta, feedback) {
-  const pos = positions(s.players.length, s.self),
-    step = phaseIndex(s);
+  const pos = positions(s.players.length, s.self);
   const seats = s.players
     .map((p) => {
       const ts = s.tokens.filter((t) => t.owner === p.id),
@@ -82,9 +93,8 @@ function renderBoard(s, delta, feedback) {
             `<span class="claim-pill" style="--role:${ROLES[t.role || t.claim].color}"><em></em>${t.withdrawn ? "已退出" : t.role ? ROLES[t.role].name + (t.eliminated ? " ×" : "") : "称" + ROLES[t.claim].name}</span>`,
         )
         .join(" ");
-      return `<div class="seat ${p.id === s.self ? "you" : ""} ${actionOwners(s).includes(p.id) ? "acting" : ""} ${feedback?.players.includes(p.id) ? "recent" : ""}" style="--x:${pos[p.id][0]}%;--y:${pos[p.id][1]}%"><div class="seat-back ${out ? "out" : ""}"><img src="./assets/card-back.svg" alt="${out ? "退出牌" : "进出牌"}"></div><div><div class="seat-name" title="${esc(p.name)}">${esc(p.name)}${p.id === s.leader ? icon("crown", 12) : ""}${p.id === s.self ? '<span class="you-label">我</span>' : ""}</div><div class="seat-money">${cash(p.money)}<small>万</small></div><div class="seat-status">${s.phase === "plan" ? (p.committed ? "已秘密派遣" : "等待派遣") : out ? "退出本轮" : p.revealed.some((t) => t.eliminated) ? "有角色淘汰" : "参与行动"}</div></div>${claims ? `<div class="seat-role">${claims}</div>` : ""}${delta[p.id] ? `<span class="money-delta ${delta[p.id] < 0 ? "negative" : ""}">${delta[p.id] > 0 ? "+" : ""}${cash(delta[p.id])}</span>` : ""}</div>`;
-    })
-    .join("");
+      return {x:pos[p.id][0], y:pos[p.id][1], html:`<div class="seat ${p.id === s.self ? "you" : ""} ${actionOwners(s).includes(p.id) ? "acting" : ""} ${feedback?.players.includes(p.id) ? "recent" : ""}" style="--x:${pos[p.id][0]}%;--y:${pos[p.id][1]}%">${participationCards(ts.length ? ts.map(t=>t.withdrawn) : Array(s.slotsPerPlayer||1).fill(false))}<div><div class="seat-name" title="${esc(p.name)}">${esc(p.name)}${p.id === s.leader ? icon("crown", 12) : ""}${p.id === s.self ? '<span class="you-label">我</span>' : ""}</div><div class="seat-money">${cash(p.money)}<small>万</small></div><div class="seat-status">${s.phase === "plan" ? (p.committed ? "已秘密派遣" : "等待派遣") : out ? "退出本轮" : p.revealed.some((t) => t.eliminated) ? "有角色淘汰" : "参与行动"}</div></div>${claims ? `<div class="seat-role">${claims}</div>` : ""}${delta[p.id] ? `<span class="money-delta ${delta[p.id] < 0 ? "negative" : ""}">${delta[p.id] > 0 ? "+" : ""}${cash(delta[p.id])}</span>` : ""}</div>`};
+    });
   const cards = s.cards.length
     ? s.cards
         .map((c) =>
@@ -97,7 +107,8 @@ function renderBoard(s, delta, feedback) {
         { length: s.players.length * s.slotsPerPlayer },
         emptyCard,
       ).join("");
-  return `<div class="felt-table network-table ${s.players.length >= 7 ? "dense" : ""}"><div class="table-room">YOUR SEAT · ${esc(s.players[s.self].name)}</div>${seats}<div class="table-deck">${lootCard(s.loot)}<div class="deck-caption">练习赃物牌 ${s.round} / 5</div></div><div class="dispatch-zone"><div class="zone-caption">${s.cards.length ? "ANONYMOUS CREW" : "KEEP YOUR CARDS CLOSE"}</div><div class="dispatch-row">${cards}</div><div class="zone-note">${s.phase === "plan" ? "派遣身份保密，只有你能看自己的牌" : s.phase === "heist" ? `轮到${ROLES[ROLE_ORDER[s.heistStep]].name} · 现在必须说实话` : "牌面匿名展示，不公开是谁派遣"}</div></div><div class="table-cash">${cashStack()}<div class="pot-label">桌子中央</div><div class="pot-value">${cash(s.pool)}<small>万</small></div><div class="pot-divider"></div><div class="pot-note">公共现金池</div></div><div class="table-serial">EVERY PLAYER HAS THEIR OWN VIEW</div></div>`;
+  return tableSurface({seats, cards, loot:s.loot, pool:s.pool, round:s.round, practice:s.deckType === "verified-practice",
+    note:s.phase === "plan" ? "派遣身份保密，只有你能看自己的牌" : s.phase === "heist" ? `轮到${ROLES[ROLE_ORDER[s.heistStep]].name} · 现在必须说实话` : "牌面匿名展示，不公开是谁派遣"});
 }
 export function resultTable(s) {
   return `<table class="result-table"><thead><tr><th>玩家</th><th>本轮变化</th><th>当前资产</th></tr></thead><tbody>${[

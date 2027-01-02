@@ -1,31 +1,24 @@
-import { ROLES, ROLE_ORDER, VERIFIED_LOOT } from './data.js';
-import { esc, cash, roleCard, icon } from './ui.js';
-const edition='Grail Games 第二版';
-const publisher='Grail Games 官方规则与组件照片（2024 第二版）';
+import { ROLES, ROLE_ORDER, LOOT_CARDS, LOOT_EDITION, provenanceLabel, lootProvenance } from "./data.js";
+import { esc, cash, icon } from "./ui.js";
+const face=(id,category,name,image,extra={})=>({id,category,name,image,complete:true,...extra});
 export const CARD_CATALOG = [
-  ...ROLE_ORDER.map(role=>({id:'role-'+role,category:'roles',name:ROLES[role].name,role,description:ROLES[role].description,edition:'当前练习规则',source:'用户提供教学资料；第二版规则核对角色对应',complete:true})),
-  {...VERIFIED_LOOT,id:'video-supermarket',category:'loot',edition:'用户提供教学版',description:'当前练习牌堆重复使用的行动目标。',complete:true},
-  {id:'stradivarius',category:'loot',name:'斯特拉迪瓦里小提琴',en:'Stradivarius',amount:10,bonuses:{driver:3,fraud:3},edition,source:publisher+' · Setup / 近照 (1)',complete:true,description:'第二版照片可完整辨认金额与两项加成，仅供图鉴查阅。'},
-  {id:'us-bullion',category:'loot',name:'美国金库',en:'U.S. Bullion Depository · Fort Knox',amount:17,bonuses:{fraud:5},edition,source:publisher+' · 赃物近照 (2)',complete:true,description:'第二版照片可完整辨认金额与欺诈师加成，仅供图鉴查阅。'},
-  {id:'russian-clock',category:'loot',name:'俄罗斯钟表彩蛋',en:'Russian Clock Egg · Fabergé Museum',amount:13,bonuses:null,edition,source:publisher+' · 赃物近照 (2)',complete:false,description:'金额可辨认；右侧加成被前方卡片遮挡，未补写。'},
-  {id:'sports-car',category:'loot',name:'跑车（原名待核）',amount:13,bonuses:{driver:5},edition,source:publisher+' · 赃物近照 (2)',complete:false,description:'可见1300万与司机追加500万，原名及完整卡面被遮挡。'},
-  ...[1,5].map(amount=>({id:'cash-'+amount,category:'cash',name:cash(amount)+'万美金',amount,edition,source:publisher+' · Setup / 近照 (2)',complete:true,description:'现金纸钞，用于资产、保证金、交易和分赃。实体纸钞张数未核实；程序只记录金额。'})),
-  {id:'in-out',category:'aids',name:'参与／退出牌',edition,source:publisher,complete:true,description:'标记角色是否继续参与本轮。退出取回保证金，并失去该角色本轮抢劫与分赃资格。'},
-  {id:'leader',category:'aids',name:'首领牌',edition,source:publisher,complete:true,description:'标记当前首领，用于宣称顺序、发起表决与首领交接。'},
+  ...ROLE_ORDER.map(role=>face("role-"+role,"roles",ROLES[role].name,`roles/${role}.svg`,{role,description:ROLES[role].description,edition:"当前六角色规则",source:"角色规则与资料保留；人物沿用替换前的原创SVG设计"})),
+  ...LOOT_CARDS.map(c=>face(c.id,"loot",c.name,`loot/${c.id}.svg`,{...c,edition:c.status==="confirmed"&&c.id!=="mint"?"Grail Games 第二版":LOOT_EDITION,description:c.illustration,source:provenanceLabel(c.status),originalComplete:c.status==="confirmed"||c.status==="reference"})),
+  ...[1,5].flatMap(amount=>[false,true].map(back=>face(`cash-${amount}${back?"-back":""}`,"cash",`${cash(amount)}万${back?"背面":"正面"}`,`cash/${amount}-${back?"back":"front"}.svg`,{amount,edition:"原创钞票设计",description:"游戏筹码，用于资产、保证金、交易与分赃。数字金额由对局记录；图片张数不代表实际现金总额。",source:"面额采用参考资料；券面为原创设计"}))),
+  ...[["in","参与牌"],["out","退出牌"],["leader-front","首领牌"],["leader-back","首领交接"],["reference-front","一轮四步"],["reference-back","六角色速查"]].map(([id,name])=>face(id,"aids",name,`aids/${id}.svg`,{edition:"当前规则 · 原创设计",description:id==="out"?"每退出一个角色退200万保证金，该角色不发动能力、不分赃；玩家仍可谈判与投票。":id==="in"?"该角色继续参与抢劫与分赃；进出牌不代表秘密身份。":id.startsWith("leader")?"首领标记不属于可派遣角色，不占分赃份额。平时交接并列与终局资产平手分别处理。":"按技术员、怪盗、暴徒、欺诈师、智囊、司机顺序行动；赃物奖励追加公共池。",source:"用户教学资料；原创排版与图案"})),
+  ...[["role-back","角色牌背","role"],["loot-back","赃物牌背","loot"]].map(([id,name,kind])=>face(id,"backs",name,`backs/${kind}.svg`,{edition:"共用牌背",description:"所有同类卡牌共用相同牌背，不含身份、金额、奖励或牌号信息。",source:"按用户参考重新设计"})),
 ];
-const categories=[['roles','角色','cards'],['loot','赃物','briefcase'],['cash','现金','cash'],['aids','辅助','crown']];
-const button=(action,id,label,attribute,field)=>`<button class="catalog-card" ${attribute}="${action}" data-${field}="${esc(id)}">${label}</button>`;
-function preview(card){
-  if(card.role)return roleCard(card.role,{mini:true});
-  if(card.category==='loot')return `<div class="catalog-loot"><span>${card.amount ? cash(card.amount)+'万' : '待核'}</span><b>${esc(card.name)}</b><small>${card.complete?'已核实数据':'部分资料'}</small></div>`;
-  return `<div class="catalog-symbol">${icon(card.category==='cash'?'cash':'crown',40)}<b>${esc(card.name)}</b></div>`;
+const categories=[["roles","角色","cards"],["loot","赃物","briefcase"],["cash","现金","cash"],["aids","辅助","crown"],["backs","牌背","lock"]];
+const button=(action,id,label,attribute,field)=>`<button type="button" class="catalog-card" ${attribute}="${action}" data-${field}="${esc(id)}">${label}</button>`;
+function preview(c){return `<img class="catalog-face ${c.category==="cash"?"note-face":""}" src="./assets/cards/${c.image}" alt="${esc(c.name)}完整牌面" width="${c.category==="cash"?1320:630}" height="${c.category==="cash"?620:880}" loading="lazy" draggable="false">`;}
+export function catalogView(category="roles",attribute="data-do"){
+  if(!categories.some(([id])=>id===category))category="roles";
+  return `<section class="card-catalog"><nav class="catalog-tabs" aria-label="卡片分类">${categories.map(([id,label,glyph])=>`<button class="secondary-btn ${id===category?"active":""}" ${attribute}="cards" data-category="${id}" aria-pressed="${id===category}">${icon(glyph,16)}${label}</button>`).join("")}</nav><p class="catalog-note">46个独立牌面 · 28张赃物。参考资料＋原创补全，不是原版完整牌库复原。点击查看能力与逐项来源；虚线菱形表示原创内容。<a href="./cards.html" target="_blank" rel="noopener">打开整套预览</a></p><div class="catalog-grid">${CARD_CATALOG.filter(c=>c.category===category).map(c=>button("card-detail",c.id,preview(c)+`<span>${esc(c.name)}</span><small>${esc(c.status?provenanceLabel(c.status):c.edition)}</small>`,attribute,"card")).join("")}</div></section>`;
 }
-export function catalogView(category='roles',attribute='data-do'){
-  if(!categories.some(([id])=>id===category))category='roles';
-  return `<section class="card-catalog"><nav class="catalog-tabs" aria-label="卡片分类">${categories.map(([id,label,glyph])=>`<button class="secondary-btn ${id===category?'active':''}" ${attribute}="cards" data-category="${id}" aria-pressed="${id===category}">${icon(glyph,16)}${label}</button>`).join('')}</nav><p class="catalog-note">资料尚未完整：已核实卡片按来源展示，不同版本分开标注。实体卡片数量与完整赃物牌库仍待核实；第二版图鉴不会自动混入当前练习牌堆。</p><div class="catalog-grid">${CARD_CATALOG.filter(c=>c.category===category).map(c=>button('card-detail',c.id,preview(c)+`<span>${esc(c.name)}</span><small>${esc(c.edition)}</small>`,attribute,'card')).join('')}</div></section>`;
-}
-export function cardDetail(id,attribute='data-do'){
-  const c=CARD_CATALOG.find(c=>c.id===id);if(!c)return '<p>未找到这张卡片。</p>';
-  const bonuses=c.bonuses ? Object.entries(c.bonuses).map(([r,n])=>`<li>${esc(ROLES[r].name)}：向中央追加${cash(n)}万</li>`).join('') : '';
-  return `<article class="catalog-detail">${button('cards',c.category,'← 返回分类',attribute,'category')}<h3>${esc(c.name)}</h3>${c.en?`<p>${esc(c.en)}</p>`:''}${c.role?roleCard(c.role):preview(c)}${c.amount?`<p>${c.category==='cash'?'面额':'基础金额'}：${cash(c.amount)}万美金</p>`:''}${bonuses?`<ul>${bonuses}</ul>`:''}<p>${esc(c.description)}</p><p class="catalog-note">版本：${esc(c.edition)}<br>来源：${esc(c.source)}<br>${c.complete?'本条可读数据已核实，实体张数未确认。':'本条资料不完整，不可用作完整牌库数据。'}</p></article>`;
+export function cardDetail(id,attribute="data-do"){
+  id=({"video-supermarket":"mint","in-out":"in",leader:"leader-front"})[id]||id;
+  const c=CARD_CATALOG.find(c=>c.id===id);if(!c)return "<p>未找到这张卡片。</p>";
+  const bonuses=c.bonuses?Object.entries(c.bonuses).map(([r,n])=>`<li>${esc(ROLES[r].name)}幸存：向公共池追加${cash(n)}万</li>`).join(""):"";
+  const origins=c.category==="loot"?lootProvenance(c):null;
+  return `<article class="catalog-detail">${button("cards",c.category,"← 返回分类",attribute,"category")}<h3>${esc(c.name)}</h3>${preview(c)}${c.en?`<p>${esc(c.en)}</p>`:""}${c.amount?`<p>${c.category==="cash"?"面额":"基础金额"}：${cash(c.amount)}万美金</p>`:""}${bonuses?`<ul>${bonuses}</ul><p>以上奖励进入公共池，再由全部幸存角色分配。</p>`:""}<p>${esc(c.description)}</p>${c.role?`<p class="catalog-note">行动顺序：${ROLE_ORDER.indexOf(c.role)+1}／6；所有角色能力均以未退出为前提。公共池不足时，只拿剩余；现有未明确边界由主持裁定。</p>`:""}${origins?`<dl class="card-provenance"><dt>名称</dt><dd>${esc(origins.name)}</dd><dt>基础金额</dt><dd>${esc(origins.amount)}</dd><dt>奖励</dt><dd>${esc(origins.bonuses)}</dd><dt>画面</dt><dd>按用户参考重新绘制的原创矢量插画，无照片裁切。</dd></dl>`:`<p class="catalog-note">来源：${esc(c.source)}</p>`}<p class="catalog-note">${esc(c.edition)}${c.status==="partial-custom"?" · 原版奖励资料不完整，本牌奖励已原创补全。":c.status==="custom"?" · 名称、金额与奖励为原创设计，平衡性仍需试玩。":""}</p></article>`;
 }

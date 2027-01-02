@@ -1,3 +1,4 @@
+export { LOOT_CARDS, LOOT_EDITION, provenanceLabel, lootProvenance } from './loot-data.js';
 export const ROLE_ORDER = [
   "technician",
   "thief",
@@ -19,7 +20,7 @@ export const ROLES = {
   },
   thief: {
     name: "怪盗",
-    en: "THE THIEF",
+    en: "THE ACROBAT",
     color: "#df6881",
     symbol: "♠",
     short: "先取500万",
@@ -31,14 +32,14 @@ export const ROLES = {
     en: "THE BRUTE",
     color: "#d6b647",
     symbol: "✊",
-    short: "保底200万",
+    short: "淘汰也取200万",
     description:
       "从桌子中央拿200万，即使因撞角色或技术员而被淘汰也照拿；已退出的角色不发动能力。",
     time: "04:14",
   },
   fraud: {
     name: "欺诈师",
-    en: "THE CON ARTIST",
+    en: "THE MENTALIST",
     color: "#6eabc4",
     symbol: "◉",
     short: "向对手偷200万",
@@ -48,7 +49,7 @@ export const ROLES = {
   },
   mastermind: {
     name: "智囊",
-    en: "THE MASTERMIND",
+    en: "THE BRAIN",
     color: "#85ac69",
     symbol: "✦",
     short: "追加整笔赃款",
@@ -69,7 +70,9 @@ export const ROLES = {
 };
 export const VERIFIED_LOOT = {
   id: "video-supermarket",
-  name: "美国超市局",
+  name: "美国铸币局",
+  en: "United States Mint",
+  artwork: "mint",
   amount: 15,
   bonuses: { thief: 3, brute: 3 },
   source: "视频01:18、05:06–05:12",
@@ -89,7 +92,7 @@ export const UNCERTAINTIES = [
   {
     title: "完整赃物牌库",
     detail:
-      "视频只清楚展示一张1500万、怪盗与暴徒各追加300万的牌。默认五轮重复此牌，仅作练习；不代表原版牌库构成。可在新对局中导入其他已核实的五张牌。",
+      "当前普通局使用28张参考资料＋原创补全牌库，按人数筛选后随机抽五张，不代表原版完整牌库。教学复现保留已确认1500万牌×5；图鉴逐字段标注来源与原创内容。",
   },
   {
     title: "个人现金不足",

@@ -12,9 +12,12 @@ async function page(){
   runInNewContext(script,context);await new Promise(r=>setImmediate(r));return {context,nodes,intervals,handlers};
 }
 test('大厅卡片使用默认手柄图标，名称转义与访问路径限制有效',()=>{
-  const html=catalog.renderTiles([{id:'" onclick="x',name:'<img onerror=x>',art:'../../private',status:'failed'}]);
+  const html=catalog.renderTiles([{id:'" onclick="x',name:'<img onerror=x>',description:'<script>alert(1)</script>"',art:'../../private',status:'failed'}]);
   assert.doesNotMatch(html,/<img| onclick="x|covers\//);assert.match(html,/&lt;img onerror=x&gt;/);
   assert.match(html,/<svg class="controller-icon"[^>]*aria-hidden="true"/);
+  assert.doesNotMatch(html,/<script>/);assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;&quot;'));
+  const tile=catalog.renderTiles([{id:'raven',name:'左轮手枪',description:'进入游戏，开始挑战。',art:'raven',status:'running'}]);
+  assert.ok(tile.includes('<b>左轮手枪</b>'));assert.ok(tile.includes('class="tile-description"'));assert.ok(tile.includes('进入游戏，开始挑战。'));assert.ok(!tile.includes('RAVEN'));
   for(const path of ['//evil.example/','https://evil/','/a\\b/','/a/?x','/a/#x'])assert.equal(catalog.safeRoute(path),null);
   assert.equal(catalog.safeRoute('/%E6%B8%B8%E6%88%8F/'),'/%E6%B8%B8%E6%88%8F/');
 });

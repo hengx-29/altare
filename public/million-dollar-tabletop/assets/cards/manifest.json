@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "method": "原创矢量绘制",
+  "faces": [
+    {
+      "id": "role-technician",
+      "category": "roles",
+      "name": "技术员",
+      "file": "cards/roles/technician.svg"
+    },
+    {
+      "id": "role-thief",
+      "category": "roles",
+      "name": "怪盗",
+      "file": "cards/roles/thief.svg"
+    },
+    {
+      "id": "role-brute",
+      "category": "roles",
+      "name": "暴徒",
+      "file": "cards/roles/brute.svg"
+    },
+    {
+      "id": "role-fraud",
+      "category": "roles",
+      "name": "欺诈师",
+      "file": "cards/roles/fraud.svg"
+    },
+    {
+      "id": "role-mastermind",
+      "category": "roles",
+      "name": "智囊",
+      "file": "cards/roles/mastermind.svg"
+    },
+    {
+      "id": "role-driver",
+      "category": "roles",
+      "name": "司机",
+      "file": "cards/roles/driver.svg"
+    },
+    {
+      "id": "mint",
+      "category": "loot",
+      "name": "美国铸币局",
+      "file": "cards/loot/mint.svg"
+    },
+    {
+      "id": "stradivarius",
+      "category": "loot",
+      "name": "斯特拉迪瓦里小提琴",
+      "file": "cards/loot/stradivarius.svg"
+    },
+    {
+      "id": "us-bullion",
+      "category": "loot",
+      "name": "美国金库",
+      "file": "cards/loot/us-bullion.svg"
+    },
+    {
+      "id": "sports-car",
+      "category": "loot",
+      "name": "黑色魅影",
+      "file": "cards/loot/sports-car.svg"
+    },
+    {
+      "id": "russian-clock",
+      "category": "loot",
+      "name": "俄罗斯钟表彩蛋",
+      "file": "cards/loot/russian-clock.svg"
+    },
+    {
+      "id": "harbor-cash",
+      "category": "loot",
+      "name": "港口现钞",
+      "file": "cards/loot/harbor-cash.svg"
+    },
+    {
+      "id": "royal-ruby",
+      "category": "loot",
+      "name": "王室红宝石",
+      "file": "cards/loot/royal-ruby.svg"
+    },
+    {
+      "id": "swiss-vault",
+      "category": "loot",
+      "name": "阿尔卑斯金库",
+      "file": "cards/loot/swiss-vault.svg"
+    },
+    {
+      "id": "casino-chips",
+      "category": "loot",
+      "name": "赌场筹码",
+      "file": "cards/loot/casino-chips.svg"
+    },
+    {
+      "id": "diamond-express",
+      "category": "loot",
+      "name": "钻石专递",
+      "file": "cards/loot/diamond-express.svg"
+    },
+    {
+      "id": "midnight-gallery",
+      "category": "loot",
+      "name": "午夜画廊",
+      "file": "cards/loot/midnight-gallery.svg"
+    },
+    {
+      "id": "auction-ledger",
+      "category": "loot",
+      "name": "拍卖行密账",
+      "file": "cards/loot/auction-ledger.svg"
+    },
+    {
+      "id": "server-room",
+      "category": "loot",
+      "name": "机房密钥",
+      "file": "cards/loot/server-room.svg"
+    },
+    {
+      "id": "armored-truck",
+      "category": "loot",
+      "name": "运钞车",
+      "file": "cards/loot/armored-truck.svg"
+    },
+    {
+      "id": "forged-masterpiece",
+      "category": "loot",
+      "name": "赝品迷局",
+      "file": "cards/loot/forged-masterpiece.svg"
+    },
+    {
+      "id": "freeport",
+      "category": "loot",
+      "name": "自由港藏品",
+      "file": "cards/loot/freeport.svg"
+    },
+    {
+      "id": "airport-case",
+      "category": "loot",
+      "name": "机场交接箱",
+      "file": "cards/loot/airport-case.svg"
+    },
+    {
+      "id": "underground-reserve",
+      "category": "loot",
+      "name": "地下储备",
+      "file": "cards/loot/underground-reserve.svg"
+    },
+    {
+      "id": "private-manor",
+      "category": "loot",
+      "name": "私人庄园",
+      "file": "cards/loot/private-manor.svg"
+    },
+    {
+      "id": "sealed-archive",
+      "category": "loot",
+      "name": "封存档案",
+      "file": "cards/loot/sealed-archive.svg"
+    },
+    {
+      "id": "jewelry-street",
+      "category": "loot",
+      "name": "珠宝街",
+      "file": "cards/loot/jewelry-street.svg"
+    },
+    {
+      "id": "race-pavilion",
+      "category": "loot",
+      "name": "赛车珍藏馆",
+      "file": "cards/loot/race-pavilion.svg"
+    },
+    {
+      "id": "treasury-convoy",
+      "category": "loot",
+      "name": "金库押运",
+      "file": "cards/loot/treasury-convoy.svg"
+    },
+    {
+      "id": "royal-seal",
+      "category": "loot",
+      "name": "王室印玺",
+      "file": "cards/loot/royal-seal.svg"
+    },
+    {
+      "id": "platinum-hall",
+      "category": "loot",
+      "name": "铂金展厅",
+      "file": "cards/loot/platinum-hall.svg"
+    },
+    {
+      "id": "diplomatic-case",
+      "category": "loot",
+      "name": "使馆密箱",
+      "file": "cards/loot/diplomatic-case.svg"
+    },
+    {
+      "id": "observatory-cache",
+      "category": "loot",
+      "name": "天台藏金",
+      "file": "cards/loot/observatory-cache.svg"
+    },
+    {
+      "id": "penthouse",
+      "category": "loot",
+      "name": "顶层会所",
+      "file": "cards/loot/penthouse.svg"
+    },
+    {
+      "id": "role-back",
+      "category": "backs",
+      "name": "角色牌背",
+      "file": "cards/backs/role.svg"
+    },
+    {
+      "id": "loot-back",
+      "category": "backs",
+      "name": "赃物牌背",
+      "file": "cards/backs/loot.svg"
+    },
+    {
+      "id": "cash-1-front",
+      "category": "cash",
+      "name": "100万正面",
+      "file": "cards/cash/1-front.svg"
+    },
+    {
+      "id": "cash-1-back",
+      "category": "cash",
+      "name": "100万背面",
+      "file": "cards/cash/1-back.svg"
+    },
+    {
+      "id": "cash-5-front",
+      "category": "cash",
+      "name": "500万正面",
+      "file": "cards/cash/5-front.svg"
+    },
+    {
+      "id": "cash-5-back",
+      "category": "cash",
+      "name": "500万背面",
+      "file": "cards/cash/5-back.svg"
+    },
+    {
+      "id": "in",
+      "category": "aids",
+      "name": "参与",
+      "file": "cards/aids/in.svg"
+    },
+    {
+      "id": "out",
+      "category": "aids",
+      "name": "退出",
+      "file": "cards/aids/out.svg"
+    },
+    {
+      "id": "leader-front",
+      "category": "aids",
+      "name": "首领正面",
+      "file": "cards/aids/leader-front.svg"
+    },
+    {
+      "id": "leader-back",
+      "category": "aids",
+      "name": "首领交接",
+      "file": "cards/aids/leader-back.svg"
+    },
+    {
+      "id": "reference-front",
+      "category": "aids",
+      "name": "一轮四步",
+      "file": "cards/aids/reference-front.svg"
+    },
+    {
+      "id": "reference-back",
+      "category": "aids",
+      "name": "六角色速查",
+      "file": "cards/aids/reference-back.svg"
+    }
+  ]
+}

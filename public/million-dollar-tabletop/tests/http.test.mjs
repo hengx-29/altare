@@ -3,6 +3,41 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { createApplication } from "../server/http.mjs";
 
+test("整套图鉴、牌面与预览可经HTTP加载且使用正确媒体类型", async () => {
+  const app = createApplication();
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  try {
+    const page = await fetch(base + "/cards.html");
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /id="cards-gallery"/);
+    for (const [resource, type] of [
+      ["/src/cards-gallery.js", "text/javascript; charset=utf-8"],
+      ["/src/cards.css", "text/css; charset=utf-8"],
+      ["/assets/cards/roles-preview.png", "image/png"],
+      ["/assets/cards/roles/technician.webp", "image/webp"],
+    ]) {
+      const response = await fetch(base + resource);
+      assert.equal(response.status, 200, resource);
+      assert.equal(response.headers.get("content-type"), type, resource);
+      assert.ok((await response.arrayBuffer()).byteLength > 0);
+    }
+    const response = await fetch(base + "/assets/cards/manifest.json");
+    assert.equal(response.status, 200);
+    const manifest = await response.json();
+    assert.equal(manifest.faces.length, 46);
+    for (const face of manifest.faces) {
+      const asset = await fetch(base + "/assets/" + face.file);
+      assert.equal(asset.status, 200, face.id);
+      assert.equal(asset.headers.get("content-type"), "image/svg+xml");
+      assert.match(await asset.text(), /<svg/);
+    }
+    assert.equal((await fetch(base + "/scripts/build-card-assets.mjs")).status, 404);
+  } finally {
+    await app.close();
+  }
+});
+
 test("分块HTTP请求拆开UTF-8汉字时，姓名仍完整还原", async () => {
   const app = createApplication();
   await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
@@ -142,6 +177,10 @@ test("真实HTTP三客户端：SSE同步、并发版本冲突、会话恢复、�
     assert.equal(unauthorized.status, 401);
     assert.equal((await fetch(base + "/server/rooms.mjs")).status, 404);
     assert.equal((await fetch(base + "/play.html")).status, 200);
+    const cover = await fetch(base + "/assets/box-cover-source.jpg");
+    assert.equal(cover.status, 200);
+    assert.equal(cover.headers.get("content-type"), "image/jpeg");
+    assert.deepEqual(new Uint8Array(await cover.arrayBuffer()).slice(0, 3), new Uint8Array([0xff, 0xd8, 0xff]));
     const info = await fetch(base + "/api/info").then((r) => r.json());
     assert.ok(Array.isArray(info.addresses));
     stream.abort();

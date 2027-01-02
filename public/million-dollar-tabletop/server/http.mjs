@@ -12,6 +12,9 @@ const types = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
   ".json": "application/json; charset=utf-8",
   ".md": "text/plain; charset=utf-8",
 };
@@ -185,6 +188,7 @@ export function createApplication({
           pathname === "/" ||
           pathname === "/index.html" ||
           pathname === "/play.html" ||
+          pathname === "/cards.html" ||
           pathname === "/README.md" ||
           /^\/(src|assets|data|docs)\//.test(pathname);
       if (!safe) throw new RoomError("找不到此文件", 404);

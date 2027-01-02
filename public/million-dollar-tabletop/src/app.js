@@ -30,8 +30,8 @@ import {
   cash,
   icon,
   roleCard,
-  cashStack,
-  lootCard,
+  tableSurface,
+  participationCards,
   emptyCard,
   tableLayout,
 } from "./ui.js";
@@ -342,9 +342,8 @@ function renderSeats(pub) {
       const isYou =
         config.mode === "solo" ? i === config.human : i === ui.viewer;
       const delta = ui.deltas[i];
-      return `<div class="seat ${isYou ? "you" : ""} ${i === actor ? "actor" : ""} ${ui.feedback?.players.includes(i) ? "recent" : ""}" style="--x:${positions[i][0]}%;--y:${positions[i][1]}%"><div class="seat-back ${all === 2 ? "double" : ""} ${exited ? "out" : ""}"><img src="./assets/card-back.svg" alt="${exited ? "退出牌" : "进出牌"}">${all === 2 ? '<img src="./assets/card-back.svg" alt="第二张进出牌">' : ""}</div><div><div class="seat-name">${esc(p.name)}${i === game.leader ? icon("crown", 12) : ""}${isYou ? '<span class="you-label">我</span>' : ""}</div><div class="seat-money">${cash(p.money)}<small>万</small></div><div class="seat-status">${status}</div></div>${game.phase !== "plan" && (reveals || claims) ? `<div class="seat-role">${reveals || claims}</div>` : ""}${delta ? `<span class="money-delta ${delta < 0 ? "negative" : ""}">${delta > 0 ? "+" : "−"}${cash(Math.abs(delta))}</span>` : ""}</div>`;
-    })
-    .join("");
+      return {x:positions[i][0], y:positions[i][1], html:`<div class="seat ${isYou ? "you" : ""} ${i === actor ? "actor" : ""} ${ui.feedback?.players.includes(i) ? "recent" : ""}" style="--x:${positions[i][0]}%;--y:${positions[i][1]}%">${participationCards(Array.from({length:all},(_,slot)=>slot < p.withdrawn))}<div><div class="seat-name">${esc(p.name)}${i === game.leader ? icon("crown", 12) : ""}${isYou ? '<span class="you-label">我</span>' : ""}</div><div class="seat-money">${cash(p.money)}<small>万</small></div><div class="seat-status">${status}</div></div>${game.phase !== "plan" && (reveals || claims) ? `<div class="seat-role">${reveals || claims}</div>` : ""}${delta ? `<span class="money-delta ${delta < 0 ? "negative" : ""}">${delta > 0 ? "+" : "−"}${cash(Math.abs(delta))}</span>` : ""}</div>`};
+    });
 }
 function renderBoard(pub) {
   const hasCards = pub.cards.length > 0;
@@ -387,7 +386,10 @@ function renderBoard(pub) {
                 : game.phase === "gameover"
                   ? "本桌行动结束，赢家已诞生"
                   : "本轮结算完成 · 角色牌全部收回后再开始下一轮";
-  return `<div class="felt-table ${game.players.length >= 7 ? "dense" : ""}"><div class="table-room">MILLION DOLLAR CLUB · 01</div>${renderSeats(pub)}<div class="table-deck">${lootCard(game.loot)}<div class="deck-caption">赃物牌 <strong>${6 - game.round}</strong> / 5</div></div><div class="dispatch-zone"><div class="zone-caption">${hasCards ? "ANONYMOUS CREW" : "YOUR NEXT BIG JOB"}</div><div class="dispatch-row ${hasCards && game.phase === "declarations" && game.declarationIndex === 0 ? "dealing" : ""}">${boardCards}</div><div class="zone-note">${icon(hasCards ? "shuffle" : "lock", 12)}${info}</div>${game.phase === "heist" ? `<div class="table-callout"><span class="coin">${ROLES[ROLE_ORDER[game.heistStep]].symbol}</span>${ROLES[ROLE_ORDER[game.heistStep]].name}，请站出来</div>` : ""}</div><div class="table-cash">${cashStack()}<div class="pot-label">桌子中央</div><div class="pot-value">${cash(game.pool)}<small>万</small></div><div class="pot-divider"></div><div class="pot-note">${game.phase === "plan" ? "含已交保证金" : "本轮公共现金池"}</div></div>${["heist", "payout", "summary"].includes(game.phase) ? `<div class="ability-ribbon">${ROLE_ORDER.map((r, i) => `<span class="ability-dot ${i === game.heistStep ? "current" : ""} ${i < game.heistStep ? "past" : ""}" title="${ROLES[r].name}" style="--role:${ROLES[r].color}">${ROLES[r].symbol}</span>`).join("")}</div>` : ""}<div class="table-serial">TRUST IS OPTIONAL. MONEY IS NOT.</div></div>`;
+  return tableSurface({seats:renderSeats(pub), cards:boardCards, loot:game.loot, pool:game.pool, round:game.round, practice:game.deckType === "verified-practice", note:info,
+    dealing:hasCards && game.phase === "declarations" && game.declarationIndex === 0,
+    callout:game.phase === "heist" ? `<div class="table-callout"><span class="coin">${ROLES[ROLE_ORDER[game.heistStep]].symbol}</span>${ROLES[ROLE_ORDER[game.heistStep]].name}，请站出来</div>` : "",
+    ribbon:["heist", "payout", "summary"].includes(game.phase) ? `<div class="ability-ribbon">${ROLE_ORDER.map((r, i) => `<span class="ability-dot ${i === game.heistStep ? "current" : ""} ${i < game.heistStep ? "past" : ""}" title="${ROLES[r].name}" style="--role:${ROLES[r].color}">${ROLES[r].symbol}</span>`).join("")}</div>` : ""});
 }
 function actionBar(title, description, buttons, number = phaseIndex() + 1) {
   return `<div class="action-bar"><div class="action-status"><span class="action-number">${number}</span><div><div class="action-title">${title}</div><div class="action-description">${description}</div></div></div>${buttons}</div>`;
@@ -565,7 +567,7 @@ function renderSidebar() {
     )
     .join(
       "",
-    )}</div><p class="body-copy">追加金额加入中央现金池，<br>由所有幸存角色一起平分。</p></section><section class="side-section"><div class="section-label">${icon("info", 14)} 行动须知</div><div class="mini-flow"><div class="mini-flow-item"><span class="flow-num">01</span><div><b>每角色交200万</b><p>退出时可以取回；<br>被淘汰则不退。</p></div></div><div class="mini-flow-item"><span class="flow-num">02</span><div><b>同角色全部淘汰</b><p>暗牌也不例外；<br>暴徒仍能拿200万。</p></div></div><div class="mini-flow-item"><span class="flow-num">03</span><div><b>5000万立即获胜</b><p>任何时候达到都算，<br>包括谈判转账。</p></div></div></div><div class="side-note">${game.deckType === "verified-practice" ? "当前使用视频已确认牌 × 5 的练习牌堆。完整牌库待确认。" : "当前牌堆由用户补充导入，未逐张经过视频核实。"} <button data-action="pending">查看说明</button></div></section><section class="side-section"><div class="section-label">${icon("eye", 14)} 牌桌小抄</div><h3 class="tip-title">${tips[0]}</h3><p class="body-copy">${tips[1]}</p><button class="side-button" data-action="video">${icon("play", 12)} 复现视频中的六人示例</button></section><section class="side-section"><button class="side-link" data-action="history"><span>最近发生</span>${icon("arrow", 13)}</button><div class="activity-list">${game.log
+    )}</div><p class="body-copy">追加金额加入中央现金池，<br>由所有幸存角色一起平分。</p></section><section class="side-section"><div class="section-label">${icon("info", 14)} 行动须知</div><div class="mini-flow"><div class="mini-flow-item"><span class="flow-num">01</span><div><b>每角色交200万</b><p>退出时可以取回；<br>被淘汰则不退。</p></div></div><div class="mini-flow-item"><span class="flow-num">02</span><div><b>同角色全部淘汰</b><p>暗牌也不例外；<br>暴徒仍能拿200万。</p></div></div><div class="mini-flow-item"><span class="flow-num">03</span><div><b>5000万立即获胜</b><p>任何时候达到都算，<br>包括谈判转账。</p></div></div></div><div class="side-note">${game.deckType === "verified-practice" ? "当前为教学复现：已确认1500万牌×5。" : game.deckType === "designed-v1" ? "参考资料＋原创补全牌库：按人数随机抽取五个不同目标，来源见图鉴。" : "当前牌堆由用户补充导入。"} <button data-action="pending">查看说明</button></div></section><section class="side-section"><div class="section-label">${icon("eye", 14)} 牌桌小抄</div><h3 class="tip-title">${tips[0]}</h3><p class="body-copy">${tips[1]}</p><button class="side-button" data-action="video">${icon("play", 12)} 复现视频中的六人示例</button></section><section class="side-section"><button class="side-link" data-action="history"><span>最近发生</span>${icon("arrow", 13)}</button><div class="activity-list">${game.log
     .slice(-3)
     .reverse()
     .map((e) => `<div class="activity-item ${e.kind}">${esc(e.text)}</div>`)
@@ -639,7 +641,7 @@ function openRules() {
       )
       .join(
         "",
-      )}<h3>出手顺序与能力</h3>${ROLE_ORDER.map((r, i) => `<div class="rules-role">${roleCard(r, { mini: true })}<div><strong>${i + 1}. ${ROLES[r].name} <span class="rules-time" style="margin-left:6px">${ROLES[r].time}</span></strong><p>${ROLES[r].description}</p></div></div>`).join("")}<h3>收工与胜负</h3><div class="rules-row"><span class="rules-time">05:26</span>任意时候有人达到5000万立即获胜；否则首领交给钱最少的人，手牌收回，进出牌复位。</div><div class="rules-row"><span class="rules-time">05:40</span>最多5轮，资产最高者赢。终局资产平手，按当前首领起顺时针最近者胜。</div><div class="rules-row"><span class="rules-time">05:50</span>交易只需参与者同意；答应以后给的钱可以反悔。中央钱不足时，有多少拿多少。</div><div class="rules-row"><span class="rules-time">06:16</span>3人局每人两个角色，分开退出、分开分赃；司机也按幸存角色收钱。</div><div class="notice">默认五轮牌堆只重复视频中已确认的1500万牌，其他牌未擅自补全。电脑决策和页面布局是数字化实现选择，原视频展示的是实体桌游教学。</div></div>`,
+      )}<h3>出手顺序与能力</h3>${ROLE_ORDER.map((r, i) => `<div class="rules-role">${roleCard(r, { mini: true })}<div><strong>${i + 1}. ${ROLES[r].name} <span class="rules-time" style="margin-left:6px">${ROLES[r].time}</span></strong><p>${ROLES[r].description}</p></div></div>`).join("")}<h3>收工与胜负</h3><div class="rules-row"><span class="rules-time">05:26</span>任意时候有人达到5000万立即获胜；否则首领交给钱最少的人，手牌收回，进出牌复位。</div><div class="rules-row"><span class="rules-time">05:40</span>最多5轮，资产最高者赢。终局资产平手，按当前首领起顺时针最近者胜。</div><div class="rules-row"><span class="rules-time">05:50</span>交易只需参与者同意；答应以后给的钱可以反悔。中央钱不足时，有多少拿多少。</div><div class="rules-row"><span class="rules-time">06:16</span>3人局每人两个角色，分开退出、分开分赃；司机也按幸存角色收钱。</div><div class="notice">普通局从28张参考资料＋原创补全牌库中，按人数筛选后随机抽五张。教学复现仍保留已确认牌×5。电脑决策和页面布局是数字化实现选择，原视频展示的是实体桌游教学。</div></div>`,
     `<div class="modal-foot"><button class="secondary-btn" data-action="pending">查看待确认事项</button><button class="primary-btn" data-action="close">回到牌桌</button></div>`,
   );
 }
@@ -647,7 +649,7 @@ function openPending() {
   ui.modal = "pending";
   modalShell(
     "这些细节，等待确认",
-    `<div class="modal-body"><p>已经确认的规则正常执行。以下项目在视频中没有被充分说明，程序不会把练习设置当作原版规则。</p>${UNCERTAINTIES.map((item, i) => `<article class="pending-item"><h3>0${i + 1} · ${item.title}</h3><p>${item.detail}</p></article>`).join("")}<h3>视觉与交互的还原范围</h3><p>保留深绿桌面、卡牌上下分区、匿名公共牌、左侧赃物牌、右侧现金及阶段顺序。人物与纸钞为风格一致的原创SVG占位资源；翻牌、选牌、金额浮动与页面适配为数字化交互，非视频中的原生游戏画面。不包含视频音轨。</p></div>`,
+    `<div class="modal-body"><p>已经确认的规则正常执行。以下项目在视频中没有被充分说明，程序不会把练习设置当作原版规则。</p>${UNCERTAINTIES.map((item, i) => `<article class="pending-item"><h3>0${i + 1} · ${item.title}</h3><p>${item.detail}</p></article>`).join("")}<h3>视觉与交互的还原范围</h3><p>保留深绿桌面、卡牌上下分区、匿名公共牌、左侧赃物牌、右侧现金及阶段顺序。人物、目标与纸钞为统一绘制的原创SVG卡牌，图鉴可查看完整牌面及来源；翻牌、选牌、金额浮动与页面适配为数字化交互，非视频中的原生游戏画面。不包含视频音轨。</p></div>`,
     `<div class="modal-foot"><button class="primary-btn" data-action="close">知道了，回到牌桌</button></div>`,
   );
 }
@@ -667,7 +669,7 @@ function openNew() {
   ui.pendingDeck = null;
   modalShell(
     "开一桌新的故事",
-    `<form id="new-form"><div class="modal-body"><p>3–9人，同一台设备即可开桌。新对局会替换自动存档，上一桌会保留一份备份。</p><div class="modal-grid"><label class="field"><span>参与人数</span><select name="count" id="player-count">${[3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}" ${n === game.players.length ? "selected" : ""}>${n}人${n === 3 ? " · 每人派两个角色" : ""}</option>`).join("")}</select></label><label class="field"><span>操作方式</span><select name="mode"><option value="solo" ${config.mode === "solo" ? "selected" : ""}>电脑陪练 · 你与电脑对手</option><option value="hotseat" ${config.mode === "hotseat" ? "selected" : ""}>同屏轮流 · 全部真人操作</option></select></label></div><div class="modal-grid"><label class="field"><span>你的座位（电脑陪练模式）</span><select name="human" id="human-select">${game.players.map((p) => `<option value="${p.id}" ${p.id === config.human ? "selected" : ""}>座位${p.id + 1}</option>`).join("")}</select></label><label class="field"><span>最近看过劫案电影的玩家 / 首领</span><select name="leader" id="leader-select">${game.players.map((p) => `<option value="${p.id}" ${p.id === game.leader ? "selected" : ""}>座位${p.id + 1}</option>`).join("")}</select></label></div><div id="name-fields">${nameFields(game.players.length)}</div><div class="notice">练习牌堆：视频已确认的「美国超市局」1500万牌 × 5，怪盗和暴徒各向中央追加300万。重复五份仅为跑通五轮，并非原版完整牌库。</div><label class="field"><span>可选：导入已补充的5张赃物牌（JSON）</span><input type="file" id="deck-file" accept=".json,application/json"><div class="form-help" id="deck-status">不导入则使用上述练习牌堆。<a href="./data/loot-example.json" download>下载格式示例</a>；导入内容会标为用户补充。</div></label><p class="form-help">陪练角色选择、出价接受与投票是程序策略，不属于视频规则。同屏模式有私密交接屏，适合真实口头谈判。</p></div><div class="modal-foot">${localStorage.getItem(BACKUP) ? '<button type="button" class="secondary-btn" data-action="restore">恢复上一桌</button>' : ""}<button type="button" class="secondary-btn" data-action="close">取消</button><button class="primary-btn" type="submit">铺好牌桌 ${icon("arrow", 14)}</button></div></form>`,
+    `<form id="new-form"><div class="modal-body"><p>3–9人，同一台设备即可开桌。新对局会替换自动存档，上一桌会保留一份备份。</p><div class="modal-grid"><label class="field"><span>参与人数</span><select name="count" id="player-count">${[3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}" ${n === game.players.length ? "selected" : ""}>${n}人${n === 3 ? " · 每人派两个角色" : ""}</option>`).join("")}</select></label><label class="field"><span>操作方式</span><select name="mode"><option value="solo" ${config.mode === "solo" ? "selected" : ""}>电脑陪练 · 你与电脑对手</option><option value="hotseat" ${config.mode === "hotseat" ? "selected" : ""}>同屏轮流 · 全部真人操作</option></select></label></div><div class="modal-grid"><label class="field"><span>你的座位（电脑陪练模式）</span><select name="human" id="human-select">${game.players.map((p) => `<option value="${p.id}" ${p.id === config.human ? "selected" : ""}>座位${p.id + 1}</option>`).join("")}</select></label><label class="field"><span>最近看过劫案电影的玩家 / 首领</span><select name="leader" id="leader-select">${game.players.map((p) => `<option value="${p.id}" ${p.id === game.leader ? "selected" : ""}>座位${p.id + 1}</option>`).join("")}</select></label></div><div id="name-fields">${nameFields(game.players.length)}</div><div class="notice">新设计牌库：28张目标按人数筛选，随机抽取5张不同赃物。可确认数值优先采用参考资料，其余为原创补全，图鉴可查来源。</div><label class="field"><span>可选：导入已补充的5张赃物牌（JSON）</span><input type="file" id="deck-file" accept=".json,application/json"><div class="form-help" id="deck-status">不导入则使用上述新设计牌库。<a href="./data/loot-example.json" download>下载格式示例</a>；导入内容会标为用户补充。</div></label><p class="form-help">陪练角色选择、出价接受与投票是程序策略，不属于视频规则。同屏模式有私密交接屏，适合真实口头谈判。</p></div><div class="modal-foot">${localStorage.getItem(BACKUP) ? '<button type="button" class="secondary-btn" data-action="restore">恢复上一桌</button>' : ""}<button type="button" class="secondary-btn" data-action="close">取消</button><button class="primary-btn" type="submit">铺好牌桌 ${icon("arrow", 14)}</button></div></form>`,
   );
 }
 function replaceGame(next, nextConfig) {
@@ -772,8 +774,8 @@ function exportLog() {
     source: "https://www.bilibili.com/video/BV1Uwxk6wE8u/",
     deck:
       game.deckType === "verified-practice"
-        ? "视频已确认牌重复5份的练习牌堆"
-        : "用户补充牌堆",
+        ? "教学复现：已确认牌×5"
+        : game.deckType === "designed-v1" ? "参考资料＋原创补全牌库 v1" : "用户补充牌堆",
     round: game.round,
     phase: game.phase,
     winner: game.winner === null ? null : game.players[game.winner].name,
@@ -851,7 +853,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (action === "load-video")
-    return replaceGame(createGame({ seed: 2, leader: 4 }), {
+    return replaceGame(createGame({ seed: 2, leader: 4, practice: true }), {
       mode: "solo",
       human: 4,
       tutorial: true,

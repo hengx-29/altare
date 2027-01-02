@@ -1,4 +1,4 @@
-import { ROLES, PHASES } from "./data.js";
+import { ROLES, LOOT_CARDS, PHASES, provenanceLabel } from "./data.js";
 export const esc = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -12,6 +12,14 @@ export const cash = (n) => (n * 100).toLocaleString("zh-CN");
 export function tableLayout({mode, round, index, player, board, message, operations}) {
   const steps = PHASES.map((phase,i) => `<li data-step="${i+1}" class="${i === index ? "active" : i < index ? "done" : ""}"${i === index ? ' aria-current="step"' : ""}><b>${i+1}</b><span>${phase.name}</span></li>`).join("");
   return `<main class="play-screen table-layout ${mode}-screen"><section class="round-steps" data-region="steps" aria-label="对局步骤"><ol>${steps}</ol><span class="round-label">第 ${round} / 5 轮</span></section><section class="table-dock player-strip" data-region="player" aria-label="资产与手牌">${player}</section><div class="stage-layout"><section class="table-column" data-region="table" aria-label="公开牌桌">${board}</section><aside class="action-column" data-region="message" aria-label="消息">${message}</aside><footer class="operation-panel" data-region="operations" aria-label="当前操作">${operations}</footer></div></main>`;
+}
+// 公开牌桌共用同一结构，角色匿名展示与个人席位保持分离。
+export function tableSurface({seats, cards, loot, pool, round, practice = false, note, callout = "", ribbon = "", dealing = false}) {
+  const row = (upper) => {
+    const items = seats.filter(s => (s.y < 50) === upper).sort((a,b) => a.x - b.x);
+    return `<div class="table-seats ${upper ? "upper-seats" : "lower-seats"}" style="--seat-count:${items.length}" aria-label="${upper ? "上方" : "下方"}玩家">${items.map(s => s.html).join("")}</div>`;
+  };
+  return `<div class="felt-table arranged-table ${seats.length >= 7 ? "dense" : ""}">${row(true)}<div class="heist-center"><section class="dispatch-zone" aria-label="抢劫人员"><h2 class="zone-caption">抢劫人员</h2><div class="dispatch-row ${dealing ? "dealing" : ""}">${cards}</div><div class="zone-note">${esc(note)}</div>${callout}${ribbon}</section><section class="spoils-zone" aria-label="赃款与行动目标"><h2 class="zone-caption">赃款</h2><div class="spoils-row"><div class="table-deck">${lootCard(loot)}<div class="deck-caption">${practice ? "教学赃物牌" : "行动目标"} ${round} / 5</div></div><div class="table-cash">${cashStack()}<div class="pot-total"><div class="pot-label">公共现金池</div><div class="pot-value">${cash(pool)}<small>万</small></div></div></div></div></section></div>${row(false)}</div>`;
 }
 const paths = {
   cash: "M2 6h20v12H2zM8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0M5 9v6m14-6v6",
@@ -58,20 +66,28 @@ export function roleCard(
 ) {
   const r = ROLES[role],
     tag = button ? "button" : "div";
-  return `<${tag} class="role-card ${mini ? "mini" : ""} ${selected ? "selected" : ""} ${disabled ? "disabled" : ""}" style="--role:${r.color}" ${button ? `type="button" data-action="select-role" data-role="${role}" aria-pressed="${selected}" ${disabled ? "disabled" : ""} aria-label="${r.name}：${r.short}"` : ""} title="${esc(r.description)}"><div class="card-picture"><img src="./assets/characters/${role}.svg" alt="${r.name}原创占位插画" draggable="false"><span class="role-mark">${r.symbol}</span></div><div class="card-caption"><span>${r.name}</span><small>${mini ? label : r.en}</small></div>${selected ? `<span class="selected-tick">${icon("check", 12)}</span>` : ""}${stamp ? `<span class="card-stamp">${esc(stamp)}</span>` : ""}</${tag}>`;
+  return `<${tag} class="role-card ${mini ? "mini" : ""} ${selected ? "selected" : ""} ${disabled ? "disabled" : ""}" style="--role:${r.color}" ${button ? `type="button" data-action="select-role" data-role="${role}" aria-pressed="${selected}" ${disabled ? "disabled" : ""} aria-label="${r.name}：${r.short}"` : ""} title="${esc(r.description)}"><div class="card-picture"><img src="./assets/characters/${role}.svg" alt="${r.name}原创插画" draggable="false"><span class="role-mark">${r.symbol}</span></div><div class="card-caption"><span>${r.name}</span><small>${mini ? esc(label) : r.en}</small></div>${selected ? `<span class="selected-tick">${icon("check", 12)}</span>` : ""}${stamp ? `<span class="card-stamp">${esc(stamp)}</span>` : ""}</${tag}>`;
 }
 export function cashStack() {
-  return `<div class="cash-stack" aria-hidden="true"><img src="./assets/banknote.svg" alt=""><img src="./assets/banknote.svg" alt=""><img src="./assets/banknote.svg" alt=""></div>`;
+  return `<div class="cash-stack" aria-hidden="true"><img src="./assets/cards/cash/5-front.svg" alt=""><img src="./assets/cards/cash/1-front.svg" alt=""><img src="./assets/cards/cash/1-front.svg" alt=""></div>`;
+}
+const rolePaths = {technician:"M8 11V7a4 4 0 0 1 8 0v4M5 11h14v10H5zM12 14v4M2 6h3M19 6h3",thief:"M17 2v8c0 4-8 3-8 8a4 4 0 0 0 8 0M6 7l4-4m-2 8L3 9",brute:"M3 18l3-9 4 1-1 5 5-1 2-8 4 1 1 11-6 3-8-1zM6 9V5h4",fraud:"M2 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0m12 0a4 4 0 1 0 8 0 4 4 0 0 0-8 0m-4 0h4M2 10 1 6m21 4 1-4",mastermind:"M8 21h8M6 18h12l-3-7 2-5-5-3-5 3 2 5zM4 3h1m14 0h1",driver:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M3 9h18M12 13v8m-4-9a4 4 0 0 1 8 0z"};
+export function roleIcon(role,size=20) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${rolePaths[role] || rolePaths.technician}"/></svg>`;
 }
 export function lootCard(loot) {
-  return `<div class="loot-card"><span class="loot-number">${loot.amount}<small>MILLION<br>DOLLARS</small></span><img src="./assets/loot.svg" alt="超市赃物牌占位插画"><div class="loot-name">${esc(loot.name)}<small>THE SUPERMARKET JOB</small></div><div class="loot-bonuses">${Object.entries(
-    loot.bonuses,
+  const art=LOOT_CARDS.find(c=>c.id === (loot.artwork || loot.id)) || LOOT_CARDS.find(c=>c.name===loot.name) || {id:"mint",en:"CUSTOM HEIST"};
+  return `<div class="loot-card illustrated-loot"><span class="loot-number">${cash(loot.amount)}<small>万美金</small></span><img src="./assets/loot/${art.id}.svg" alt="${esc(loot.name)}目标插画"><div class="loot-name">${esc(loot.name)}<small>${esc(loot.en || art.en)}</small></div><div class="loot-bonuses">${Object.entries(
+    loot.bonuses || {},
   )
     .map(
       ([role, n]) =>
-        `<span style="--role:${ROLES[role].color}">${ROLES[role].symbol}<b>+${cash(n)}</b></span>`,
+        `<span style="--role:${ROLES[role].color}" title="${esc(ROLES[role].name)}幸存时向公共池追加${cash(n)}万">${roleIcon(role,14)}<em>${ROLES[role].name}</em><b>+${n}M</b></span>`,
     )
-    .join("")}</div></div>`;
+    .join("")}</div><span class="loot-origin">${esc(provenanceLabel(loot.status || (loot.verified ? "confirmed" : null)))}</span></div>`;
+}
+export function participationCards(players) {
+  return `<div class="seat-back ${players.length===2?"double":""}">${players.map(withdrawn=>`<img src="./assets/cards/aids/${withdrawn?"out":"in"}.svg" alt="${withdrawn?"退出牌":"参与牌"}">`).join("")}</div>`;
 }
 export function emptyCard() {
   return '<div class="empty-card"><span>?</span></div>';

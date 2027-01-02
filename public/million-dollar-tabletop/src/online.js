@@ -97,6 +97,7 @@ function receive(next, { silent = false } = {}) {
   render();
 }
 function render() {
+  document.body?.classList.toggle("home-active", mode === "home");
   document.body?.classList.toggle("table-active",mode === "demo" || (mode === "room" && !!snapshot?.game));
   if (mode === "demo" || mode === "room") void mobileScreen.enter();
   else if (mobileScreen.status().entered) void mobileScreen.leave();
@@ -577,7 +578,7 @@ function exportLog() {
         moneyInMillions: p.money,
       })),
       winner: s.winner,
-      deck: "视频已确认练习牌×5",
+      deck: s.deckType === "designed-v1" ? "参考资料＋原创补全牌库 v1" : s.deckType === "verified-practice" ? "教学复现：已确认练习牌×5" : "用户补充牌堆",
       events: publicLog(),
       notes: mode === "room" ? snapshot.notes : [],
       demoConventions: mode === "demo" ? DEMO_CONVENTIONS : undefined,

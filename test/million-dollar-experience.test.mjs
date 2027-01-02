@@ -38,9 +38,9 @@ test('单机标题栏有联机，更多中的所有卡片可切换分类并查�
   assert.match(nodes['#app'].innerHTML,/data-action="multiplayer"/);
   const click=dataset=>handlers.click({target:{closest:()=>({dataset})}});
   click({action:'more'});assert.match(nodes['#modal'].innerHTML,/所有卡片/);
-  click({action:'cards',category:'cash'});assert.match(nodes['#modal'].innerHTML,/500万美金/);
+  click({action:'cards',category:'cash'});assert.match(nodes['#modal'].innerHTML,/500万正面/);
   click({action:'card-detail',card:'us-bullion'});assert.match(nodes['#modal'].innerHTML,/1,700万/);
-  click({action:'cards',category:'aids'});assert.match(nodes['#modal'].innerHTML,/参与／退出牌/);
+  click({action:'cards',category:'aids'});assert.match(nodes['#modal'].innerHTML,/参与牌/);assert.match(nodes['#modal'].innerHTML,/退出牌/);
 });
 
 test('单机切换联机需确认，取消不导航，确认后进入联机表单',()=>{
@@ -66,8 +66,21 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
     assert.match(header('room',true,projected), /data-do="more"/);
     assert.match(moreView(snapshot,{demo:false}), /data-do="history"/);
     assert.doesNotMatch(html, /undefined|NaN/);
+    // 两端使用同一公开牌桌；三人六牌、九人九牌均保持完整匿名人员行。
+    const assertBoard = markup => {
+      const board=markup.slice(markup.indexOf('data-region="table"'),markup.indexOf('data-region="message"'));
+      assert.match(board,/aria-label="上方玩家"/);
+      assert.match(board,/aria-label="下方玩家"/);
+      assert.ok(board.indexOf('aria-label="抢劫人员"')<board.indexOf('aria-label="赃款与行动目标"'));
+      const crew=board.split('class="dispatch-row ')[1].split('</section>')[0];
+      assert.equal((crew.match(/class="(?:role-card |table-back|empty-card)/g)||[]).length,count===3?6:count);
+      if(game.phase==='plan') assert.equal(crew.includes('assets/characters/'),false);
+      assert.match(board,new RegExp('class="pot-value">'+view.cash(game.pool)+'<small>万'));
+    };
+    assertBoard(html);
     const demoHtml = tableView(snapshot, { demo: true, playing: true, step: demo.step, narration: demo.narration, selected: [], delta: {} });
     assert.match(demoHtml, /class="demo-event"/);
+    assertBoard(demoHtml);
     assert.match(demoHtml, /data-do="hand"/);
     assert.match(header('demo',true,projected,{playing:true}), /data-do="more"/);
     assert.match(moreView(snapshot,{demo:true}), /data-do="demo-settings"/);
@@ -78,6 +91,7 @@ for (let count = 3; count <= 9; count++) test(count + ' 人完整对局各阶段
     runInNewContext('game = nextGame; config.human = nextSelf; render();', context);
     assert.match(nodes['#app'].innerHTML, /class="stage-layout"/);
     assert.equal((nodes['#app'].innerHTML.match(/class="seat /g) ?? []).length,count);
+    assertBoard(nodes['#app'].innerHTML);
     if (!game.ruling) {
       const controls = { plan: 'hand', declarations: 'decision', negotiation: 'propose', vote: 'yes', heist: 'resolve', payout: 'settle', summary: 'next', gameover: 'rematch' };
       // 非本人能力回合只显示等待，允许无推进按钮。

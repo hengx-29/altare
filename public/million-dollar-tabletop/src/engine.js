@@ -1,4 +1,4 @@
-import { DEFAULT_DECK, ROLES, ROLE_ORDER, validateDeck } from "./data.js";
+import { DEFAULT_DECK, LOOT_CARDS, ROLES, ROLE_ORDER, validateDeck } from "./data.js";
 
 // 金额以“百万美金”为整数单位；UI转换为“万”。
 // tokens是每次派遣的角色实体，三人局的两个角色共享owner的现金账户。
@@ -122,15 +122,17 @@ export function createGame(options = {}) {
     })),
     enabledRoles,
     slotsPerPlayer: names.length === 3 ? 2 : 1,
-    deck: options.deck
-      ? validateDeck(options.deck)
-      : structuredClone(DEFAULT_DECK),
-    deckType: options.deck ? "imported" : "verified-practice",
+    deck: options.deck ? validateDeck(options.deck) : [],
+    deckType: options.deck ? "imported" : options.practice ? "verified-practice" : "designed-v1",
     rng: (options.seed ?? Date.now()) >>> 0,
     log: [],
     reserveFlow: names.length * 10,
     winner: null,
   };
+  if (!options.deck) {
+    const eligible = LOOT_CARDS.filter(card => Object.keys(card.bonuses).every(role => enabledRoles.includes(role)));
+    s.deck = options.practice ? structuredClone(DEFAULT_DECK) : structuredClone(shuffle(s, eligible).slice(0, 5));
+  }
   beginRound(s);
   return s;
 }

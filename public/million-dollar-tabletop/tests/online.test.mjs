@@ -163,7 +163,7 @@ test("退出交易需对方接受，付款只发生一次，其他玩家不能�
   const s = t.store.room(t.code).game;
   assert.equal(s.players[0].money, 5);
   assert.equal(s.players[1].money, 13);
-  assert.equal(s.pool, 21);
+  assert.equal(s.pool, s.loot.amount + 4 * 2 - 2);
   t.send(t.members[1], { type: "ACCEPT", offer: offer.id }, "accept-once");
   assert.equal(t.store.room(t.code).game.players[0].money, 5);
 });
